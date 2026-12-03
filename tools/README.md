@@ -4,10 +4,11 @@ How the Photos section of Anarchaeology (https://anarchaeology.github.io/photos/
 into it. The site was first built from a **collection folder** outside this repository (`ao_wayback_photos`, with
 its `manifest.tsv`). That folder is gone, so this repository is now the collection: the full-size pictures (one
 folder per site at the top level, so a picture's address is `/photos/<site>/...`), their thumbnails in `thumbs/`
-and every picture's record in `data/photos.json`. New pictures go in with `AddPicture.cs`; `BuildGallery.cs` needs
-a collection folder and its `manifest.tsv`, which can be rebuilt from `data/photos.json`.
+and every picture's record in `data/photos.json`. New pictures go in with `AddPicture.cs`; `BuildGallery.cs` and
+`FindDuplicates.cs` need the collection's `manifest.tsv`, which `scripts/manifest_from_site.py` writes from
+`data/photos.json`.
 
-Needs the .NET 10 SDK (the `.cs` files are single-file apps: `dotnet run Tool.cs -- ...`) and Node.js for the
+Needs the .NET 10 SDK (the `.cs` files are single-file apps: `dotnet run Tool.cs -- ...`) and Node.js and Python for the
 scripts. Each tool's header comment explains its options in full.
 
 ## Rules the collection follows
@@ -35,7 +36,9 @@ scripts. Each tool's header comment explains its options in full.
    `FetchWaybackPlan.cs PLAN.tsv REVIEWFOLDER --apply-rejects LIST.txt`.
 3. **Check for duplicates against the collection.** Make a folder holding junctions `main` (the collection) and
    `new` (the review folder) and a combined `manifest.tsv` whose file paths are prefixed `main\` and `new\`, then
-   `FindDuplicates.cs THATFOLDER`. It writes `duplicates.html` to check by eye and `duplicates.tsv`.
+   `FindDuplicates.cs THATFOLDER`. `python -I scripts/manifest_from_site.py .. MAIN.tsv --prefix main` writes the
+   collection's half; add the review folder's rows with `new\` in front of their paths. Don't use
+   `--apply-duplicates` or `--set-dates` there: through the `main` junction they would change this repository. It writes `duplicates.html` to check by eye and `duplicates.tsv`.
    For exact copies keep the collection's copy (its picture ID, and so any shared link, stays the same) and give it
    the earlier date with `--set-dates`; for bigger or better copies use `--apply-duplicates`.
 4. **Merge.** Copy the review folder's kept files into the collection under the same paths, append their manifest
@@ -82,5 +85,7 @@ matching linked pictures to saved copies (`make_prefixes.js`, `match.js`, `repla
 mentioned in posts (`sites.js`, `site_prefixes.js`, `site_report.js`, `ao_sites.js`), finding later-saved
 pictures uploaded by 2003 (`later_candidates.js`, `upload_dates.sh`), searching posts for names
 (`find_names.js`), reading the text in pictures with Windows' built-in OCR (`ocr_all.ps1`, `ocr_find.js`),
-checking org sites (`org_scan.sh`, `org_check.sh`, `recheck_links.sh`, `apply_recheck.js`), and the local
-preview server (`serve-mount.js`).
+checking org sites (`org_scan.sh`, `org_check.sh`, `recheck_links.sh`, `apply_recheck.js`), sizing up and
+planning a new batch of sites (`count_site_pictures.py` ranks sites by how many pictures the Wayback Machine saved;
+`make_aosites_plan.py` made the download plan for the 127 fan sites on Funcom's 2001 list), the collection's
+`manifest.tsv` from `data/photos.json` (`manifest_from_site.py`), and the local preview server (`serve-mount.js`).
