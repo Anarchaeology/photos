@@ -1,5 +1,6 @@
 // Gallery page: loads data/photos.json, shows thumbnails grouped by month, and opens a full-screen viewer.
-// Full-size pictures are only downloaded when a picture is opened or arrowed to; the grid uses thumbnails.
+// Full-size pictures are only downloaded when a picture is opened or arrowed to; the grid uses thumbnails, loaded a few
+// at a time as scrolling pauses (see Thumbnails below).
 (() => {
   const $ = id => document.getElementById(id);
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -125,10 +126,52 @@
         const tag = m < LAUNCH.slice(0, 7) ? '<span class="tag">Before launch</span>' : m === LAUNCH.slice(0, 7) ? '<span class="tag">Launch month</span>' : '';
         parts.push(`<section class="month"><h2>${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)} <small>${n}</small>${tag}</h2><div class="tiles">`);
       }
-      parts.push(`<a class="tile" href="#${p.id}" data-i="${i}"><img loading="lazy" src="${url(p.t)}" alt="Picture from ${esc(p.s)}, ${shortDate(p.d)}"><span class="td">${shortDate(p.d)}</span></a>`);
+      parts.push(`<a class="tile" href="#${p.id}" data-i="${i}"><img data-src="${url(p.t)}" alt="Picture from ${esc(p.s)}, ${shortDate(p.d)}"><span class="td">${shortDate(p.d)}</span></a>`);
     });
     parts.push('</div></section>');
+    unwatchThumbs();
     $('grid').innerHTML = parts.join('');
+    watchThumbs();
+  }
+
+  // ---- Thumbnails ----
+  // A tile's thumbnail loads only once scrolling has paused with the tile on or near the screen, and at most a few
+  // per second after a first screenful, so scrolling through the whole gallery can't send thousands of requests in a
+  // burst: GitHub Pages answers a burst like that with "429 Rate limit exceeded" for the whole site for a few minutes.
+  const BURST = 48, PER_SECOND = 8, PAUSE_MS = 150;
+  const near = new Set();   // tile images on or near the screen
+  let queue = [], tokens = BURST, refilled = performance.now(), pauseTimer = 0, pumpTimer = 0;
+  const seen = new IntersectionObserver(entries => {
+    for (const e of entries) { if (e.isIntersecting) near.add(e.target); else near.delete(e.target); }
+    settle();
+  }, { rootMargin: '200px 0px' });
+  window.addEventListener('scroll', settle, { passive: true });
+
+  function watchThumbs() { for (const img of $('grid').querySelectorAll('.tile img')) seen.observe(img); }
+  function unwatchThumbs() { seen.disconnect(); near.clear(); queue = []; }
+
+  // Waits until scrolling has paused, then queues the unloaded thumbnails near the screen, top to bottom.
+  function settle() {
+    clearTimeout(pauseTimer);
+    pauseTimer = setTimeout(() => {
+      queue = [...near].filter(img => !img.hasAttribute('src'))
+        .sort((a, b) => a.parentNode.dataset.i - b.parentNode.dataset.i);
+      pump();
+    }, PAUSE_MS);
+  }
+
+  function pump() {
+    clearTimeout(pumpTimer);
+    const now = performance.now();
+    tokens = Math.min(BURST, tokens + (now - refilled) / 1000 * PER_SECOND);
+    refilled = now;
+    while (queue.length && tokens >= 1) {
+      const img = queue.shift();
+      if (img.hasAttribute('src') || !near.has(img)) continue;   // loaded already, or scrolled away since
+      img.src = img.dataset.src;
+      tokens--;
+    }
+    if (queue.length) pumpTimer = setTimeout(pump, 1000 / PER_SECOND);
   }
 
   // ---- Viewer ----

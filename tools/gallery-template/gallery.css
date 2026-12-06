@@ -85,8 +85,9 @@ select, input[type="search"] { font: inherit; font-size: 0.9rem; color: var(--in
 .month h2 small { font: 0.75rem var(--mono); color: var(--muted); }
 .month h2 .tag { font: 500 0.7rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.5rem; }
-.tile { display: block; position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.tile { display: block; position: relative; background: var(--raised); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
 .tile img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--raised); }
+.tile img:not([src]) { opacity: 0; }   /* not loaded yet (see gallery.js): an empty tile, not a broken-picture icon */
 .tile .td { position: absolute; left: 0; bottom: 0; padding: 0.15rem 0.4rem; font: 0.7rem var(--mono);
   color: #e3ebe8; background: rgba(8, 12, 13, 0.72); border-top-right-radius: 3px; font-variant-numeric: tabular-nums; }
 .tile:hover { border-color: var(--notum); }
