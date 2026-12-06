@@ -21,7 +21,7 @@
   };
   const DATE_NAMES = { ed: 'Inside the file', pd: 'In the address', sd: 'Server', fd: 'Forum', cd: 'First archived' };
 
-  let all = [], shown = [], current = -1, opener = null, barInView = true, viewTimer = 0, lastStep = 0;
+  let all = [], shown = [], current = -1, opener = null, barInView = true, viewTimer = 0, lastStep = 0, dir = 1;
   const filter = { site: '', q: '' };
   const isFiltered = () => Boolean(filter.site || filter.q);
   // Names the filters that are on, e.g. "cloudeh.50megs.com · “sgm”".
@@ -191,6 +191,7 @@
 
   function open(i, push) {
     current = i;
+    dir = 1;
     const p = shown[i];
     $('viewer').hidden = false;
     document.body.style.overflow = 'hidden';
@@ -213,7 +214,23 @@
   // picture's cell of a sprite sheet already loaded, when the picture is 4:3 like the cells (so nothing is cut off),
   // else its thumbnail. Pictures load at once, however briefly someone looks at each, except while steps come faster
   // than a person presses keys (a held arrow key repeats about every 30 ms): then only the picture it stops on loads,
-  // so holding a key doesn't request every picture it passes.
+  // so holding a key doesn't request every picture it passes. Once the picture is in, the next one in the direction of
+  // travel is fetched in the background, so moving on shows it at once.
+  const started = new Set(), arrived = new Set();   // full-size addresses asked for, and those that have arrived
+  let ahead = null;
+  function fetchFull(src, done, failed) {
+    const im = new Image();
+    started.add(src);
+    im.onload = () => { arrived.add(src); if (done) done(); };
+    im.onerror = () => { started.delete(src); if (failed) failed(); };
+    im.src = src;
+    return im;
+  }
+  function preloadNext() {
+    const q = dir && shown[current + dir];
+    if (q && !started.has(url(q.f))) ahead = fetchFull(url(q.f));
+  }
+
   function show(p, wait) {
     const img = $('v-img'), loading = $('v-loading');
     fit(p);
@@ -224,13 +241,13 @@
     preview(cell);
     loading.hidden = false;
     loading.textContent = 'Loading full size…';
+    const src = url(p.f), here = () => shown[current] === p && !$('viewer').hidden;
+    const sharpen = () => { if (!here()) return; preview(null); img.src = src; loading.hidden = true; preloadNext(); };
     const load = () => {
-      if (shown[current] !== p || $('viewer').hidden) return;
-      if (!cell) img.src = url(p.t);
-      const full = new Image();
-      full.onload = () => { if (shown[current] === p) { preview(null); img.src = full.src; loading.hidden = true; } };
-      full.onerror = () => { if (shown[current] === p) loading.textContent = 'The full-size picture could not be loaded.'; };
-      full.src = url(p.f);
+      if (!here()) return;
+      if (arrived.has(src)) { sharpen(); return; }
+      if (!cell && !started.has(src)) img.src = url(p.t);   // (no thumbnail when the full size is on its way already)
+      fetchFull(src, sharpen, () => { if (here()) loading.textContent = 'The full-size picture could not be loaded.'; });
     };
     if (wait) viewTimer = setTimeout(load, REPEAT_MS); else load();
 
@@ -275,6 +292,7 @@
     const i = current + d;
     if (i < 0 || i >= shown.length) return;
     current = i;
+    dir = Math.abs(d) === 1 ? d : 0;   // (no guessing what comes after a random jump, Home or End)
     const now = performance.now(), held = now - lastStep < REPEAT_MS;
     lastStep = now;
     show(shown[i], held);
