@@ -118,6 +118,7 @@ select, input[type="search"] { font: inherit; font-size: 0.9rem; color: var(--in
 .v-main { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; min-height: 0; }
 .v-stage { position: relative; min-height: 0; overflow: hidden; touch-action: pan-y; }
 #v-img { position: absolute; inset: 0; margin: auto; max-width: calc(100% - 24px); max-height: calc(100% - 24px); }
+#v-img:not([src]) { opacity: 0; }   /* between pictures while loads are paced (see gallery.js) */
 .v-loading { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); margin: 0; font: 0.8rem var(--mono);
   color: #b9c7c3; background: rgba(0, 0, 0, 0.6); padding: 0.2rem 0.6rem; border-radius: 3px; }
 .v-info { border-left: 1px solid #1d292e; padding: 1rem; overflow-y: auto; font-size: 0.9rem; color: #b9c7c3; }

@@ -19,7 +19,7 @@
   };
   const DATE_NAMES = { ed: 'Inside the file', pd: 'In the address', sd: 'Server', fd: 'Forum', cd: 'First archived' };
 
-  let all = [], shown = [], current = -1, opener = null, barInView = true;
+  let all = [], shown = [], current = -1, opener = null, barInView = true, thumbTimer = 0, fullTimer = 0;
   const filter = { site: '', q: '' };
   const isFiltered = () => Boolean(filter.site || filter.q);
   // Names the filters that are on, e.g. "cloudeh.50megs.com · “sgm”".
@@ -160,16 +160,24 @@
     }, PAUSE_MS);
   }
 
-  function pump() {
-    clearTimeout(pumpTimer);
+  // Takes one request from the budget (BURST at once, refilled at PER_SECOND), shared by the grid and the viewer.
+  function take() {
     const now = performance.now();
     tokens = Math.min(BURST, tokens + (now - refilled) / 1000 * PER_SECOND);
     refilled = now;
-    while (queue.length && tokens >= 1) {
-      const img = queue.shift();
-      if (img.hasAttribute('src') || !near.has(img)) continue;   // loaded already, or scrolled away since
+    if (tokens < 1) return false;
+    tokens--;
+    return true;
+  }
+
+  function pump() {
+    clearTimeout(pumpTimer);
+    while (queue.length) {
+      const img = queue[0];
+      if (img.hasAttribute('src') || !near.has(img)) { queue.shift(); continue; }   // loaded already, or scrolled away since
+      if (!take()) break;
+      queue.shift();
       img.src = img.dataset.src;
-      tokens--;
     }
     if (queue.length) pumpTimer = setTimeout(pump, 1000 / PER_SECOND);
   }
@@ -199,15 +207,30 @@
   function show(p) {
     const img = $('v-img'), loading = $('v-loading');
     fit(p);
-    // Show the thumbnail at once, then swap in the full-size picture when it has arrived.
-    img.src = url(p.t);
+    // Show the thumbnail at once, then swap in the full-size picture when it has arrived. Both are paced like the
+    // grid's thumbnails, so holding an arrow key doesn't request every picture it passes: the thumbnail comes from the
+    // shared budget (straight away if the grid has already asked for it), and the full-size picture only once the
+    // viewer has stayed on this picture for a moment.
+    clearTimeout(thumbTimer); clearTimeout(fullTimer);
+    img.removeAttribute('src');
     img.alt = `Picture from ${p.s}, ${shortDate(p.d)}`;
     loading.hidden = false;
-    const full = new Image();
-    full.onload = () => { if (shown[current] === p) { img.src = full.src; loading.hidden = true; } };
-    full.onerror = () => { if (shown[current] === p) loading.textContent = 'The full-size picture could not be loaded.'; };
     loading.textContent = 'Loading full size…';
-    full.src = url(p.f);
+    const here = () => shown[current] === p && !$('viewer').hidden;
+    let sharp = false;
+    const inGrid = $('grid').querySelector(`.tile[data-i="${current}"] img[src]`);
+    const thumb = () => {
+      if (!here() || sharp) return;
+      if (inGrid || take()) img.src = url(p.t); else thumbTimer = setTimeout(thumb, 1000 / PER_SECOND);
+    };
+    thumb();
+    fullTimer = setTimeout(() => {
+      if (!here()) return;
+      const full = new Image();
+      full.onload = () => { if (here()) { sharp = true; img.src = full.src; loading.hidden = true; } };
+      full.onerror = () => { if (here()) loading.textContent = 'The full-size picture could not be loaded.'; };
+      full.src = url(p.f);
+    }, PAUSE_MS);
 
     $('v-pos').textContent = `${current + 1} / ${shown.length}`;
     $('v-filter').hidden = !isFiltered();
@@ -252,6 +275,7 @@
   function hide() {
     if ($('viewer').hidden) return;
     $('viewer').hidden = true;
+    clearTimeout(thumbTimer); clearTimeout(fullTimer);
     $('v-img').removeAttribute('src');
     document.body.style.overflow = '';
     const tile = document.querySelector(`.tile[data-i="${current}"]`) || opener;
