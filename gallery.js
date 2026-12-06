@@ -21,7 +21,7 @@
   };
   const DATE_NAMES = { ed: 'Inside the file', pd: 'In the address', sd: 'Server', fd: 'Forum', cd: 'First archived' };
 
-  let all = [], shown = [], current = -1, opener = null, barInView = true, viewTimer = 0;
+  let all = [], shown = [], current = -1, opener = null, barInView = true, viewTimer = 0, lastStep = 0;
   const filter = { site: '', q: '' };
   const isFiltered = () => Boolean(filter.site || filter.q);
   // Names the filters that are on, e.g. "cloudeh.50megs.com · “sgm”".
@@ -211,8 +211,9 @@
 
   // Shows a small version at once, then swaps in the full-size picture when it has arrived. The small version is the
   // picture's cell of a sprite sheet already loaded, when the picture is 4:3 like the cells (so nothing is cut off),
-  // else its thumbnail. Arrowing to a picture (wait) fetches nothing until the viewer has stayed on it for a moment,
-  // so holding an arrow key doesn't request every picture it passes.
+  // else its thumbnail. Pictures load at once, however briefly someone looks at each, except while steps come faster
+  // than a person presses keys (a held arrow key repeats about every 30 ms): then only the picture it stops on loads,
+  // so holding a key doesn't request every picture it passes.
   function show(p, wait) {
     const img = $('v-img'), loading = $('v-loading');
     fit(p);
@@ -231,7 +232,7 @@
       full.onerror = () => { if (shown[current] === p) loading.textContent = 'The full-size picture could not be loaded.'; };
       full.src = url(p.f);
     };
-    if (wait) viewTimer = setTimeout(load, 150); else load();
+    if (wait) viewTimer = setTimeout(load, REPEAT_MS); else load();
 
     $('v-pos').textContent = `${current + 1} / ${shown.length}`;
     $('v-filter').hidden = !isFiltered();
@@ -269,11 +270,14 @@
     if (cell) img.src = BLANK; else if (img.getAttribute('src') === BLANK) img.removeAttribute('src');
   }
 
+  const REPEAT_MS = 100;   // steps closer together than this are a held key, not a person browsing
   function step(d) {
     const i = current + d;
     if (i < 0 || i >= shown.length) return;
     current = i;
-    show(shown[i], true);
+    const now = performance.now(), held = now - lastStep < REPEAT_MS;
+    lastStep = now;
+    show(shown[i], held);
     history.replaceState(history.state || null, '', '#' + shown[i].id);
   }
 
