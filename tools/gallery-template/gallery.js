@@ -21,7 +21,7 @@
   };
   const DATE_NAMES = { ed: 'Inside the file', pd: 'In the address', sd: 'Server', fd: 'Forum', cd: 'First archived' };
 
-  let all = [], shown = [], current = -1, opener = null, barInView = true, viewTimer = 0, lastStep = 0, dir = 1;
+  let all = [], shown = [], current = -1, opener = null, barInView = true, viewTimer = 0, pendingLoad = null, dir = 1;
   const filter = { site: '', q: '' };
   const isFiltered = () => Boolean(filter.site || filter.q);
   // Names the filters that are on, e.g. "cloudeh.50megs.com · “sgm”".
@@ -36,11 +36,11 @@
     ? 'Earliest date of another copy of this picture. ' + (HOW[ds.slice(5)] || '')
     : (HOW[ds] || '');
 
-  // Without the sheet list, tiles show each picture's own thumbnail instead.
-  Promise.all([
-    fetch('data/photos.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
-    fetch('data/sheets.json').then(r => r.ok ? r.json() : null).catch(() => null),
-  ])
+  const getJson = (path, tries) => fetch(path).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .catch(err => tries > 1 ? new Promise(ok => setTimeout(ok, 2000)).then(() => getJson(path, tries - 1)) : Promise.reject(err));
+  // Without the sheet list (tried three times: one thumbnail per tile is the burst the sheets avoid), tiles show each
+  // picture's own thumbnail instead.
+  Promise.all([getJson('data/photos.json', 1), getJson('data/sheets.json', 3).catch(() => null)])
     .then(([data, sheetList]) => init(data, sheetList))
     .catch(() => { $('grid').innerHTML = '<p class="empty">The picture list could not be loaded.</p>'; });
 
@@ -62,7 +62,7 @@
     $('q').oninput = e => { clearTimeout(timer); timer = setTimeout(() => { filter.q = e.target.value.trim().toLowerCase(); render(); }, 150); };
     $('clear').onclick = $('note-clear').onclick = clearFilters;
     // Opens a random picture from the ones the filters show.
-    $('random').onclick = () => { if (shown.length) { opener = $('random'); open(Math.floor(Math.random() * shown.length), true); } };
+    $('random').onclick = () => { if (shown.length) { opener = $('random'); open(Math.floor(Math.random() * shown.length), true, 0); } };
     $('note-change').onclick = () => document.querySelector('.controls').scrollIntoView({ block: 'start' });
     // On phones the filter bar scrolls away with the page, so a small note keeps active filters in sight.
     new IntersectionObserver(([e]) => { barInView = e.isIntersecting; showNote(); }).observe(document.querySelector('.controls'));
@@ -82,6 +82,8 @@
     $('v-prev').onclick = () => step(-1);
     $('v-next').onclick = () => step(1);
     document.addEventListener('keydown', onKey);
+    // Letting go of a held key loads the picture it stopped on.
+    document.addEventListener('keyup', () => { if (pendingLoad) { clearTimeout(viewTimer); pendingLoad(); } });
     swipe($('v-stage'));
     window.addEventListener('popstate', fromHash);
     window.addEventListener('resize', () => { if (!$('viewer').hidden) fit(shown[current]); });
@@ -145,10 +147,13 @@
 
   // ---- Sprite sheets ----
   // A sheet is fetched when one of its tiles comes within about a screen of view, and its tiles all show it once it
-  // has arrived. One that fails to load (a 429, say) is tried again 30 seconds later if its tiles are still near.
+  // has arrived. One that fails to load (a 429, say) is tried again 30 seconds later if its tiles are still near; if
+  // it fails again (gone, say, because a page open since before an update asks for a sheet that has been redrawn), its
+  // tiles show their pictures' own thumbnails instead.
   let sheetFiles = [];
   const sheetsIn = new Set();     // sheets asked for
   const sheetsShown = new Set();  // sheets arrived and on their tiles
+  const sheetFailed = new Set();  // sheets that failed once
   const sheetRules = document.head.appendChild(document.createElement('style')).sheet;
   const cellK = el => +el.className.match(/\bs(\d+)/)[1];
   const nearby = new IntersectionObserver(entries => {
@@ -160,13 +165,28 @@
       sheetsIn.add(k);
       const src = `sheets/${sheetFiles[k]}`, im = new Image();
       im.onload = () => { sheetsShown.add(k); sheetRules.insertRule(`.tile .s${k} { background-image: url("${src}"); }`); };
-      im.onerror = () => setTimeout(() => {
-        sheetsIn.delete(k);
-        for (const el of $('grid').querySelectorAll(`.s${k}`)) nearby.observe(el);
-      }, 30000);
+      im.onerror = () => {
+        if (sheetFailed.has(k)) { useThumbs(k); return; }
+        sheetFailed.add(k);
+        setTimeout(() => {
+          sheetsIn.delete(k);
+          for (const el of $('grid').querySelectorAll(`.s${k}`)) nearby.observe(el);
+        }, 30000);
+      };
       im.src = src;
     }
   }, { rootMargin: '100% 0px' });
+
+  function useThumbs(k) {
+    for (const p of all) if (p.cell && p.cell.k === k) p.cell = null;
+    for (const el of $('grid').querySelectorAll(`.s${k}`)) {
+      const img = document.createElement('img');
+      img.loading = 'lazy';
+      img.alt = el.getAttribute('aria-label');
+      img.src = url(shown[+el.parentNode.dataset.i].t);
+      el.replaceWith(img);
+    }
+  }
 
   // Gives each picture in the sheet list its cell: which sheet, and the background size and position that show
   // that cell (without its gutter) across a whole tile, whatever the tile's size.
@@ -189,9 +209,10 @@
 
   // ---- Viewer ----
 
-  function open(i, push) {
+  // forward: the direction to fetch ahead in (0 after a random pick).
+  function open(i, push, forward = 1) {
     current = i;
-    dir = 1;
+    dir = forward;
     const p = shown[i];
     $('viewer').hidden = false;
     document.body.style.overflow = 'hidden';
@@ -212,10 +233,10 @@
 
   // Shows a small version at once, then swaps in the full-size picture when it has arrived. The small version is the
   // picture's cell of a sprite sheet already loaded, when the picture is 4:3 like the cells (so nothing is cut off),
-  // else its thumbnail. Pictures load at once, however briefly someone looks at each, except while steps come faster
-  // than a person presses keys (a held arrow key repeats about every 30 ms): then only the picture it stops on loads,
-  // so holding a key doesn't request every picture it passes. Once the picture is in, the next one in the direction of
-  // travel is fetched in the background, so moving on shows it at once.
+  // else its thumbnail (kept until the full size is actually on screen). Pictures load at once, however briefly someone
+  // looks at each, except while a key is held down: then only the picture it stops on loads, as soon as the key is let
+  // go, so holding a key doesn't request every picture it passes. Once the picture is in, the next one in the direction
+  // of travel is fetched in the background, so moving on shows it at once.
   const started = new Set(), arrived = new Set();   // full-size addresses asked for, and those that have arrived
   let ahead = null;
   function fetchFull(src, done, failed) {
@@ -235,6 +256,7 @@
     const img = $('v-img'), loading = $('v-loading');
     fit(p);
     clearTimeout(viewTimer);
+    img.onload = img.onerror = null;
     img.alt = `Picture from ${p.s}, ${shortDate(p.d)}`;
     const cell = p.cell && sheetsShown.has(p.cell.k) && Math.abs(p.w / p.h - 4 / 3) < 0.02 ? p.cell : null;
     img.removeAttribute('src');
@@ -242,14 +264,26 @@
     loading.hidden = false;
     loading.textContent = 'Loading full size…';
     const src = url(p.f), here = () => shown[current] === p && !$('viewer').hidden;
-    const sharpen = () => { if (!here()) return; preview(null); img.src = src; loading.hidden = true; preloadNext(); };
-    const load = () => {
-      if (!here()) return;
-      if (arrived.has(src)) { sharpen(); return; }
-      if (!cell && !started.has(src)) img.src = url(p.t);   // (no thumbnail when the full size is on its way already)
+    let sharp = false;
+    const sharpen = () => { if (!here()) return; sharp = true; preview(null); img.src = src; loading.hidden = true; preloadNext(); };
+    const fetchIt = () => {
+      if (!here() || sharp) return;
+      img.onload = img.onerror = null;
+      if (!cell) img.src = url(p.t);
       fetchFull(src, sharpen, () => { if (here()) loading.textContent = 'The full-size picture could not be loaded.'; });
     };
-    if (wait) viewTimer = setTimeout(load, REPEAT_MS); else load();
+    const load = () => {
+      pendingLoad = null;
+      if (!here()) return;
+      if (!arrived.has(src)) { fetchIt(); return; }
+      // Fetched before, so most likely still in the browser's cache: straight onto the stage (over the sheet cell, if
+      // any). If it isn't there within a moment, or fails, fetch it the usual way with the thumbnail meanwhile.
+      img.onload = () => { img.onload = img.onerror = null; sharp = true; preview(null); loading.hidden = true; preloadNext(); };
+      img.onerror = () => { arrived.delete(src); fetchIt(); };
+      img.src = src;
+      viewTimer = setTimeout(() => { if (!img.complete) fetchIt(); }, 100);
+    };
+    if (wait) { pendingLoad = load; viewTimer = setTimeout(load, 500); } else load();   // (500 ms: in case the key-up is missed)
 
     $('v-pos').textContent = `${current + 1} / ${shown.length}`;
     $('v-filter').hidden = !isFiltered();
@@ -287,14 +321,12 @@
     if (cell) img.src = BLANK; else if (img.getAttribute('src') === BLANK) img.removeAttribute('src');
   }
 
-  const REPEAT_MS = 100;   // steps closer together than this are a held key, not a person browsing
-  function step(d) {
+  // held: the step comes from a key held down (the keyboard repeating it).
+  function step(d, held = false) {
     const i = current + d;
     if (i < 0 || i >= shown.length) return;
     current = i;
     dir = Math.abs(d) === 1 ? d : 0;   // (no guessing what comes after a random jump, Home or End)
-    const now = performance.now(), held = now - lastStep < REPEAT_MS;
-    lastStep = now;
     show(shown[i], held);
     history.replaceState(history.state || null, '', '#' + shown[i].id);
   }
@@ -331,12 +363,12 @@
 
   function onKey(e) {
     if ($('viewer').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'ArrowRight') step(1);
-    else if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'ArrowRight') step(1, e.repeat);
+    else if (e.key === 'ArrowLeft') step(-1, e.repeat);
     else if (e.key === 'Home') step(-current);
     else if (e.key === 'End') step(shown.length - 1 - current);
     // R jumps to a random other picture from the ones shown.
-    else if (e.key === 'r' || e.key === 'R') { if (shown.length > 1) { const r = Math.floor(Math.random() * (shown.length - 1)); step((r >= current ? r + 1 : r) - current); } }
+    else if (e.key === 'r' || e.key === 'R') { if (shown.length > 1) { const r = Math.floor(Math.random() * (shown.length - 1)); step((r >= current ? r + 1 : r) - current, e.repeat); } }
     else if (e.key === 'Escape') close();
     else return;
     e.preventDefault();

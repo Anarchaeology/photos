@@ -14,7 +14,8 @@
 // Re-running keeps every picture in the cell it had, so adding a picture redraws only one sheet: a new picture fills
 // an empty cell of its month's sheets or goes after the last one (a new sheet when that one is full), and a removed or
 // re-dated picture leaves an empty cell. Sheet file names carry a hash of what is in them, so a browser never shows an
-// old copy, and sheets no longer used are deleted. --repack lays every month out afresh, in date order.
+// old copy. A sheet no longer used is kept for 7 days (listed under "retired" in sheets.json), so pages opened before an
+// update can still load it, and deleted by the first run after that. --repack lays every month out afresh, in date order.
 
 #:package System.Drawing.Common@9.0.0
 #:property NoWarn=CA1416;IL2026;IL3050
@@ -30,6 +31,7 @@ using System.Text.Json.Nodes;
 
 const int Cols = 8, PerSheet = 48, CellW = 320, CellH = 240, Gutter = 2;   // Gutter: picture drawn past the cell's edge
 const long Quality = 80;                                                   // so tiles never pick up a neighbour's pixels
+const int KeepDays = 7;
 
 string? siteDir = args.FirstOrDefault(a => !a.StartsWith('-'));
 bool repack = args.Contains("--repack");
@@ -45,9 +47,20 @@ var byId = photos.ToDictionary(p => p.id);
 
 // The sheets as last built: month and cells (picture ids, null for an empty cell), in page order.
 var sheets = new List<(string month, List<string?> ids)>();
-if (!repack && File.Exists(statePath))
-    foreach (var s in JsonNode.Parse(File.ReadAllText(statePath))!["sheets"]!.AsArray())
-        sheets.Add(((string)s!["m"]!, s["ids"]!.AsArray().Select(x => (string?)x).ToList()));
+var before = new HashSet<string>();                 // sheet files the last run listed
+var retired = new Dictionary<string, string>();     // sheet files kept for old pages -> the day they may go
+string today = DateTime.Now.ToString("yyyy-MM-dd");
+if (File.Exists(statePath))
+{
+    var state0 = JsonNode.Parse(File.ReadAllText(statePath))!;
+    foreach (var s in state0["sheets"]!.AsArray())
+    {
+        before.Add((string)s!["f"]!);
+        if (!repack) sheets.Add(((string)s["m"]!, s["ids"]!.AsArray().Select(x => (string?)x).ToList()));
+    }
+    foreach (var r in state0["retired"]?.AsArray() ?? new JsonArray())
+        if (string.CompareOrdinal((string)r!["until"]!, today) >= 0) retired[(string)r["f"]!] = (string)r["until"]!;
+}
 
 // Empty the cells of pictures that are gone or moved to another month, then place every picture without a cell.
 var placed = new HashSet<string>();
@@ -60,7 +73,7 @@ foreach (var p in photos.Where(p => !placed.Contains(p.id)))
     var mine = sheets.Where(s => s.month == p.month).ToList();
     var hole = mine.Select(s => (s.ids, i: s.ids.IndexOf(null))).FirstOrDefault(h => h.i >= 0);
     if (hole.ids is not null) hole.ids[hole.i] = p.id;
-    else if (mine.Count > 0 && mine[^1].ids.Count < PerSheet) mine[^1].ids.Add(p.id);
+    else if (mine.FirstOrDefault(s => s.ids.Count < PerSheet) is { ids: not null } room) room.ids.Add(p.id);
     else
     {
         // A new sheet goes after the month's others, or where its month falls among the rest.
@@ -110,13 +123,24 @@ foreach (var (month, ids) in sheets)
             g.DrawImage(img, dest, (w - cw) / 2, (h - ch) / 2, cw, ch, GraphicsUnit.Pixel, edges);
         }
     }
-    using var file = File.Create(path);
-    bmp.Save(file, jpeg, quality);
+    // Saved under a temporary name first, so a run stopped part-way never leaves a half-written sheet under a real name.
+    string part = path + ".part";
+    using (var file = File.Create(part)) bmp.Save(file, jpeg, quality);
+    File.Move(part, path, overwrite: true);
     drawn++;
 }
+string keepUntil = DateTime.Now.AddDays(KeepDays).ToString("yyyy-MM-dd");
+foreach (string old in before) if (!names.Contains(old) && !retired.ContainsKey(old)) retired[old] = keepUntil;
+foreach (string name in names) retired.Remove(name);
 int deleted = 0;
-foreach (string old in Directory.EnumerateFiles(sheetDir, "*.jpg"))
-    if (!names.Contains(Path.GetFileName(old))) { File.Delete(old); deleted++; }
+foreach (string old in Directory.EnumerateFiles(sheetDir))
+{
+    string name = Path.GetFileName(old);
+    if (names.Contains(name) || (retired.ContainsKey(name) && File.Exists(old))) continue;
+    File.Delete(old);
+    deleted++;
+}
+foreach (string name in retired.Keys.ToList()) if (!File.Exists(Path.Combine(sheetDir, name))) retired.Remove(name);
 
 var state = new JsonObject
 {
@@ -125,9 +149,12 @@ var state = new JsonObject
     {
         ["f"] = names[i], ["m"] = s.month, ["ids"] = new JsonArray(s.ids.Select(id => (JsonNode?)id).ToArray()),
     }).ToArray()),
+    ["retired"] = new JsonArray(retired.OrderBy(r => r.Key, StringComparer.Ordinal)
+        .Select(r => (JsonNode)new JsonObject { ["f"] = r.Key, ["until"] = r.Value }).ToArray()),
 };
 File.WriteAllText(statePath, state.ToJsonString());
 long bytes = names.Sum(n => new FileInfo(Path.Combine(sheetDir, n)).Length);
-Console.WriteLine($"{sheets.Count} sheets for {photos.Count} pictures ({added} placed in new cells)   drawn: {drawn}   deleted: {deleted}   " +
+Console.WriteLine($"{sheets.Count} sheets for {photos.Count} pictures ({added} placed in new cells)   drawn: {drawn}   " +
+                  $"kept for old pages: {retired.Count}   deleted: {deleted}   " +
                   $"{bytes / 1048576.0:0.0} MB");
 return 0;
