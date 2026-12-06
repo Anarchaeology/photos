@@ -18,8 +18,8 @@
 // --template   folder with index.html, gallery.css and gallery.js (default: gallery-template)
 //
 // Re-running is incremental: existing thumbnails and copies are kept, and files for pictures no longer in
-// the manifest are removed from SITEFOLDER's site folders and thumbs/ (files at its top level, data/ and tools/ are
-// never touched).
+// the manifest are removed from SITEFOLDER's site folders and thumbs/ (files at its top level, data/, sheets/ and
+// tools/ are never touched). Run BuildSheets.cs afterwards so the grid's sprite sheets include any new pictures.
 
 #:package System.Drawing.Common@9.0.0
 #:property NoWarn=CA1416;IL2026;IL3050
@@ -107,7 +107,7 @@ foreach (var f in rows)
     if (!ids.Add(id)) { Console.Error.WriteLine($"Two pictures share the id {id}; the second is {f[5]}"); return 1; }
     if (!siteRels.Add(siteRel)) { Console.Error.WriteLine($"Two pictures would have the site name {siteRel}"); return 1; }
     if (adPattern.IsMatch(siteRel)) adLike.Add(siteRel);
-    if (siteRel.Split('/')[0] is var top && (top.Equals("data", StringComparison.OrdinalIgnoreCase) || top.Equals("tools", StringComparison.OrdinalIgnoreCase) || top.Equals("thumbs", StringComparison.OrdinalIgnoreCase)))
+    if (siteRel.Split('/')[0] is var top && (new[] { "data", "tools", "thumbs", "sheets" }.Contains(top, StringComparer.OrdinalIgnoreCase)))
     { Console.Error.WriteLine($"A site folder named {top} would clash with the site's own folders: {rel}"); return 1; }
     string fullRel = link ? "collection/" + rel : siteRel, thumbRel = "thumbs/" + siteRel + ".jpg";
     string thumbPath = Path.Combine(siteDir, thumbRel);
@@ -162,8 +162,8 @@ photos = photos.OrderBy(p => (string)p["d"], StringComparer.Ordinal).ThenBy(p =>
 
 // ---- Remove files for pictures that are no longer in the list ----
 int removed = 0;
-// Every top-level folder holds pictures (one per site) or thumbnails, except these.
-var notPictures = new HashSet<string>(new[] { "data", "tools" }, StringComparer.OrdinalIgnoreCase);
+// Every top-level folder holds pictures (one per site) or thumbnails, except these (sheets/ is BuildSheets.cs's).
+var notPictures = new HashSet<string>(new[] { "data", "tools", "sheets" }, StringComparer.OrdinalIgnoreCase);
 foreach (string root in Directory.EnumerateDirectories(siteDir))
 {
     string sub = Path.GetFileName(root);
@@ -198,6 +198,7 @@ long siteBytes = Directory.EnumerateFiles(siteDir, "*", SearchOption.AllDirector
     .Where(p => !p.Contains(Path.DirectorySeparatorChar + ".git" + Path.DirectorySeparatorChar)).Sum(p => new FileInfo(p).Length);
 Console.WriteLine($"{photos.Count} pictures   thumbnails made: {thumbsMade}   full-size copied: {(link ? "none (--link preview)" : copied.ToString())}   " +
                   $"removed: {removed}   skipped: {skipped}");
+Console.WriteLine("Now run BuildSheets.cs so the grid's sprite sheets match.");
 Console.WriteLine($"Site folder: {siteDir} ({siteBytes / 1048576.0:0} MB)");
 if (adLike.Count > 0)
 {
