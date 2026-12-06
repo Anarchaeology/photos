@@ -1,6 +1,8 @@
 // Gallery page: loads data/photos.json, shows thumbnails grouped by month, and opens a full-screen viewer.
-// Full-size pictures are only downloaded when a picture is opened or arrowed to; the grid uses thumbnails, loaded a few
-// at a time as scrolling pauses (see Thumbnails below).
+// Full-size pictures are only downloaded when a picture is opened or arrowed to. The grid draws its tiles from sprite
+// sheets of up to 48 pictures each (made by tools/BuildSheets.cs), so scrolling through it fetches about a hundred
+// images rather than one per picture: GitHub Pages answers thousands of requests in a burst with "429 Rate limit
+// exceeded" for the whole site for a few minutes.
 (() => {
   const $ = id => document.getElementById(id);
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -19,7 +21,7 @@
   };
   const DATE_NAMES = { ed: 'Inside the file', pd: 'In the address', sd: 'Server', fd: 'Forum', cd: 'First archived' };
 
-  let all = [], shown = [], current = -1, opener = null, barInView = true, thumbTimer = 0, fullTimer = 0;
+  let all = [], shown = [], current = -1, opener = null, barInView = true, viewTimer = 0;
   const filter = { site: '', q: '' };
   const isFiltered = () => Boolean(filter.site || filter.q);
   // Names the filters that are on, e.g. "cloudeh.50megs.com · “sgm”".
@@ -34,13 +36,17 @@
     ? 'Earliest date of another copy of this picture. ' + (HOW[ds.slice(5)] || '')
     : (HOW[ds] || '');
 
-  fetch('data/photos.json')
-    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(init)
+  // Without the sheet list, tiles show each picture's own thumbnail instead.
+  Promise.all([
+    fetch('data/photos.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    fetch('data/sheets.json').then(r => r.ok ? r.json() : null).catch(() => null),
+  ])
+    .then(([data, sheetList]) => init(data, sheetList))
     .catch(() => { $('grid').innerHTML = '<p class="empty">The picture list could not be loaded.</p>'; });
 
-  function init(data) {
+  function init(data, sheetList) {
     all = data.photos;
+    if (sheetList) placeCells(sheetList);
     // What the search box matches: the date, the original address (site and folders) and the collection's file name,
     // rather than p.f, which can be a renamed copy (see site_names.tsv).
     for (const p of all) p.search = `${p.d} ${p.u} ${p.n || ''}`.toLowerCase();
@@ -126,60 +132,59 @@
         const tag = m < LAUNCH.slice(0, 7) ? '<span class="tag">Before launch</span>' : m === LAUNCH.slice(0, 7) ? '<span class="tag">Launch month</span>' : '';
         parts.push(`<section class="month"><h2>${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)} <small>${n}</small>${tag}</h2><div class="tiles">`);
       }
-      parts.push(`<a class="tile" href="#${p.id}" data-i="${i}"><img data-src="${url(p.t)}" alt="Picture from ${esc(p.s)}, ${shortDate(p.d)}"><span class="td">${shortDate(p.d)}</span></a>`);
+      const alt = `Picture from ${esc(p.s)}, ${shortDate(p.d)}`;
+      const pic = p.cell
+        ? `<span class="pic s${p.cell.k}" role="img" aria-label="${alt}" style="${p.cell.css}"></span>`
+        : `<img loading="lazy" src="${url(p.t)}" alt="${alt}">`;
+      parts.push(`<a class="tile" href="#${p.id}" data-i="${i}">${pic}<span class="td">${shortDate(p.d)}</span></a>`);
     });
     parts.push('</div></section>');
-    unwatchThumbs();
     $('grid').innerHTML = parts.join('');
-    watchThumbs();
+    for (const el of $('grid').querySelectorAll('.pic')) if (!sheetsShown.has(cellK(el))) nearby.observe(el);
   }
 
-  // ---- Thumbnails ----
-  // A tile's thumbnail loads only once scrolling has paused with the tile on or near the screen, and at most a few
-  // per second after a first screenful, so scrolling through the whole gallery can't send thousands of requests in a
-  // burst: GitHub Pages answers a burst like that with "429 Rate limit exceeded" for the whole site for a few minutes.
-  const BURST = 48, PER_SECOND = 8, PAUSE_MS = 150;
-  const near = new Set();   // tile images on or near the screen
-  let queue = [], tokens = BURST, refilled = performance.now(), pauseTimer = 0, pumpTimer = 0;
-  const seen = new IntersectionObserver(entries => {
-    for (const e of entries) { if (e.isIntersecting) near.add(e.target); else near.delete(e.target); }
-    settle();
-  }, { rootMargin: '200px 0px' });
-  window.addEventListener('scroll', settle, { passive: true });
-
-  function watchThumbs() { for (const img of $('grid').querySelectorAll('.tile img')) seen.observe(img); }
-  function unwatchThumbs() { seen.disconnect(); near.clear(); queue = []; }
-
-  // Waits until scrolling has paused, then queues the unloaded thumbnails near the screen, top to bottom.
-  function settle() {
-    clearTimeout(pauseTimer);
-    pauseTimer = setTimeout(() => {
-      queue = [...near].filter(img => !img.hasAttribute('src'))
-        .sort((a, b) => a.parentNode.dataset.i - b.parentNode.dataset.i);
-      pump();
-    }, PAUSE_MS);
-  }
-
-  // Takes one request from the budget (BURST at once, refilled at PER_SECOND), shared by the grid and the viewer.
-  function take() {
-    const now = performance.now();
-    tokens = Math.min(BURST, tokens + (now - refilled) / 1000 * PER_SECOND);
-    refilled = now;
-    if (tokens < 1) return false;
-    tokens--;
-    return true;
-  }
-
-  function pump() {
-    clearTimeout(pumpTimer);
-    while (queue.length) {
-      const img = queue[0];
-      if (img.hasAttribute('src') || !near.has(img)) { queue.shift(); continue; }   // loaded already, or scrolled away since
-      if (!take()) break;
-      queue.shift();
-      img.src = img.dataset.src;
+  // ---- Sprite sheets ----
+  // A sheet is fetched when one of its tiles comes within about a screen of view, and its tiles all show it once it
+  // has arrived. One that fails to load (a 429, say) is tried again 30 seconds later if its tiles are still near.
+  let sheetFiles = [];
+  const sheetsIn = new Set();     // sheets asked for
+  const sheetsShown = new Set();  // sheets arrived and on their tiles
+  const sheetRules = document.head.appendChild(document.createElement('style')).sheet;
+  const cellK = el => +el.className.match(/\bs(\d+)/)[1];
+  const nearby = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      const k = cellK(e.target);
+      nearby.unobserve(e.target);
+      if (sheetsIn.has(k)) continue;
+      sheetsIn.add(k);
+      const src = `sheets/${sheetFiles[k]}`, im = new Image();
+      im.onload = () => { sheetsShown.add(k); sheetRules.insertRule(`.tile .s${k} { background-image: url("${src}"); }`); };
+      im.onerror = () => setTimeout(() => {
+        sheetsIn.delete(k);
+        for (const el of $('grid').querySelectorAll(`.s${k}`)) nearby.observe(el);
+      }, 30000);
+      im.src = src;
     }
-    if (queue.length) pumpTimer = setTimeout(pump, 1000 / PER_SECOND);
+  }, { rootMargin: '100% 0px' });
+
+  // Gives each picture in the sheet list its cell: which sheet, and the background size and position that show
+  // that cell (without its gutter) across a whole tile, whatever the tile's size.
+  function placeCells({ cols, cellW, cellH, gutter, sheets }) {
+    const byId = new Map(all.map(p => [p.id, p]));
+    const stepW = cellW + 2 * gutter, stepH = cellH + 2 * gutter, pct = n => +(n * 100).toFixed(4) + '%';
+    sheetFiles = sheets.map(s => s.f);
+    sheets.forEach((s, k) => {
+      const rows = Math.ceil(s.ids.length / cols);
+      const size = `${pct(cols * stepW / cellW)} ${pct(rows * stepH / cellH)}`;
+      s.ids.forEach((id, i) => {
+        const p = id && byId.get(id);
+        if (!p) return;
+        const x = (i % cols * stepW + gutter) / (cols * stepW - cellW), y = (Math.floor(i / cols) * stepH + gutter) / (rows * stepH - cellH || 1);
+        p.cell = { k, size, pos: `${pct(x)} ${pct(y)}` };
+        p.cell.css = `background-size: ${size}; background-position: ${p.cell.pos}`;
+      });
+    });
   }
 
   // ---- Viewer ----
@@ -189,7 +194,7 @@
     const p = shown[i];
     $('viewer').hidden = false;
     document.body.style.overflow = 'hidden';
-    show(p);
+    show(p, false);
     const state = { viewer: true };
     if (push) history.pushState(state, '', '#' + p.id); else history.replaceState(history.state || null, '', '#' + p.id);
     $('v-close').focus({ preventScroll: true });
@@ -204,33 +209,29 @@
     img.style.height = Math.max(1, Math.round(p.h * scale)) + 'px';
   }
 
-  function show(p) {
+  // Shows a small version at once, then swaps in the full-size picture when it has arrived. The small version is the
+  // picture's cell of a sprite sheet already loaded, when the picture is 4:3 like the cells (so nothing is cut off),
+  // else its thumbnail. Arrowing to a picture (wait) fetches nothing until the viewer has stayed on it for a moment,
+  // so holding an arrow key doesn't request every picture it passes.
+  function show(p, wait) {
     const img = $('v-img'), loading = $('v-loading');
     fit(p);
-    // Show the thumbnail at once, then swap in the full-size picture when it has arrived. Both are paced like the
-    // grid's thumbnails, so holding an arrow key doesn't request every picture it passes: the thumbnail comes from the
-    // shared budget (straight away if the grid has already asked for it), and the full-size picture only once the
-    // viewer has stayed on this picture for a moment.
-    clearTimeout(thumbTimer); clearTimeout(fullTimer);
-    img.removeAttribute('src');
+    clearTimeout(viewTimer);
     img.alt = `Picture from ${p.s}, ${shortDate(p.d)}`;
+    const cell = p.cell && sheetsShown.has(p.cell.k) && Math.abs(p.w / p.h - 4 / 3) < 0.02 ? p.cell : null;
+    img.removeAttribute('src');
+    preview(cell);
     loading.hidden = false;
     loading.textContent = 'Loading full size…';
-    const here = () => shown[current] === p && !$('viewer').hidden;
-    let sharp = false;
-    const inGrid = $('grid').querySelector(`.tile[data-i="${current}"] img[src]`);
-    const thumb = () => {
-      if (!here() || sharp) return;
-      if (inGrid || take()) img.src = url(p.t); else thumbTimer = setTimeout(thumb, 1000 / PER_SECOND);
-    };
-    thumb();
-    fullTimer = setTimeout(() => {
-      if (!here()) return;
+    const load = () => {
+      if (shown[current] !== p || $('viewer').hidden) return;
+      if (!cell) img.src = url(p.t);
       const full = new Image();
-      full.onload = () => { if (here()) { sharp = true; img.src = full.src; loading.hidden = true; } };
-      full.onerror = () => { if (here()) loading.textContent = 'The full-size picture could not be loaded.'; };
+      full.onload = () => { if (shown[current] === p) { preview(null); img.src = full.src; loading.hidden = true; } };
+      full.onerror = () => { if (shown[current] === p) loading.textContent = 'The full-size picture could not be loaded.'; };
       full.src = url(p.f);
-    }, PAUSE_MS);
+    };
+    if (wait) viewTimer = setTimeout(load, 150); else load();
 
     $('v-pos').textContent = `${current + 1} / ${shown.length}`;
     $('v-filter').hidden = !isFiltered();
@@ -258,11 +259,21 @@
       (dates ? `<details><summary>All dates found</summary><ul>${dates}</ul></details>` : '');
   }
 
+  // Puts a sprite-sheet cell behind the viewer's picture (on a transparent placeholder image), or takes it away.
+  const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  function preview(cell) {
+    const img = $('v-img');
+    img.style.backgroundImage = cell ? `url("sheets/${sheetFiles[cell.k]}")` : '';
+    img.style.backgroundSize = cell ? cell.size : '';
+    img.style.backgroundPosition = cell ? cell.pos : '';
+    if (cell) img.src = BLANK; else if (img.getAttribute('src') === BLANK) img.removeAttribute('src');
+  }
+
   function step(d) {
     const i = current + d;
     if (i < 0 || i >= shown.length) return;
     current = i;
-    show(shown[i]);
+    show(shown[i], true);
     history.replaceState(history.state || null, '', '#' + shown[i].id);
   }
 
@@ -275,7 +286,8 @@
   function hide() {
     if ($('viewer').hidden) return;
     $('viewer').hidden = true;
-    clearTimeout(thumbTimer); clearTimeout(fullTimer);
+    clearTimeout(viewTimer);
+    preview(null);
     $('v-img').removeAttribute('src');
     document.body.style.overflow = '';
     const tile = document.querySelector(`.tile[data-i="${current}"]`) || opener;
@@ -292,7 +304,7 @@
       i = shown.findIndex(p => p.id === id);
     }
     if (i < 0) return;
-    if ($('viewer').hidden) open(i, false); else { current = i; show(shown[i]); }
+    if ($('viewer').hidden) open(i, false); else { current = i; show(shown[i], false); }
   }
 
   function onKey(e) {
