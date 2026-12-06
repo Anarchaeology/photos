@@ -133,7 +133,7 @@ string keepUntil = DateTime.Now.AddDays(KeepDays).ToString("yyyy-MM-dd");
 foreach (string old in before) if (!names.Contains(old) && !retired.ContainsKey(old)) retired[old] = keepUntil;
 foreach (string name in names) retired.Remove(name);
 int deleted = 0;
-foreach (string old in Directory.EnumerateFiles(sheetDir))
+foreach (string old in Directory.EnumerateFiles(sheetDir).Where(f => f.EndsWith(".jpg") || f.EndsWith(".jpg.part")))
 {
     string name = Path.GetFileName(old);
     if (names.Contains(name) || (retired.ContainsKey(name) && File.Exists(old))) continue;

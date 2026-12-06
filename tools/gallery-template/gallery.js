@@ -147,13 +147,12 @@
 
   // ---- Sprite sheets ----
   // A sheet is fetched when one of its tiles comes within about a screen of view, and its tiles all show it once it
-  // has arrived. One that fails to load (a 429, say) is tried again 30 seconds later if its tiles are still near; if
-  // it fails again (gone, say, because a page open since before an update asks for a sheet that has been redrawn), its
-  // tiles show their pictures' own thumbnails instead.
+  // has arrived. One that fails to load is tried again 30 seconds later if its tiles are still near (a 429, say, or no
+  // connection), unless the site says the file is gone (a page open since long before an update can ask for a sheet
+  // that has since been redrawn): then its tiles show their pictures' own thumbnails instead.
   let sheetFiles = [];
   const sheetsIn = new Set();     // sheets asked for
   const sheetsShown = new Set();  // sheets arrived and on their tiles
-  const sheetFailed = new Set();  // sheets that failed once
   const sheetRules = document.head.appendChild(document.createElement('style')).sheet;
   const cellK = el => +el.className.match(/\bs(\d+)/)[1];
   const nearby = new IntersectionObserver(entries => {
@@ -165,14 +164,13 @@
       sheetsIn.add(k);
       const src = `sheets/${sheetFiles[k]}`, im = new Image();
       im.onload = () => { sheetsShown.add(k); sheetRules.insertRule(`.tile .s${k} { background-image: url("${src}"); }`); };
-      im.onerror = () => {
-        if (sheetFailed.has(k)) { useThumbs(k); return; }
-        sheetFailed.add(k);
-        setTimeout(() => {
-          sheetsIn.delete(k);
-          for (const el of $('grid').querySelectorAll(`.s${k}`)) nearby.observe(el);
-        }, 30000);
-      };
+      const retry = () => setTimeout(() => {
+        sheetsIn.delete(k);
+        for (const el of $('grid').querySelectorAll(`.s${k}`)) nearby.observe(el);
+      }, 30000);
+      // (An image's error doesn't say why it failed; asking for the file's headers does.)
+      im.onerror = () => fetch(src, { method: 'HEAD', cache: 'no-store' })
+        .then(r => { if (r.status === 404) useThumbs(k); else retry(); }, retry);
       im.src = src;
     }
   }, { rootMargin: '100% 0px' });
@@ -269,7 +267,7 @@
     const fetchIt = () => {
       if (!here() || sharp) return;
       img.onload = img.onerror = null;
-      if (!cell) img.src = url(p.t);
+      img.src = cell ? BLANK : url(p.t);   // (also replaces a cached copy that failed to show)
       fetchFull(src, sharpen, () => { if (here()) loading.textContent = 'The full-size picture could not be loaded.'; });
     };
     const load = () => {
