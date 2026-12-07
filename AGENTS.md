@@ -1,7 +1,7 @@
 # A guide for AI agents (and people) exploring this repository
 
-This repository holds Anarchaeology's photo archive: about 3,500 pictures from the early days of Anarchy Online
-(1999–2003), each a copy the Wayback Machine saved from a fan site, guild page or official page, dated as early as
+This repository holds Anarchaeology's photo archive: about 3,500 pictures from the early days of Anarchy Online,
+nearly all dated 1999 to 2003, each a copy the Wayback Machine saved from a fan site, guild page or official page, dated as early as
 the evidence allows. It is published at https://anarchaeology.github.io/photos/. To answer a question about the
 pictures, start from `data/photos.json` rather than the page or the pictures themselves.
 
@@ -29,7 +29,7 @@ The keys are short to keep the file small. Fields marked "if found" are left out
 | `wb` | its saved copy on the Wayback Machine |
 | `f` | the full-size file, relative to `/photos/`: `https://anarchaeology.github.io/photos/<f>`. Some paths hold spaces and other characters, so encode each part of the path |
 | `t` | the thumbnail, always `thumbs/<f>.jpg` |
-| `n` | the collection's file name: the date, an underscore, the original file name. Usually the same as `f`'s; a few differ where the site keeps the picture under another name |
+| `n` | the collection's file name: the date found when the picture was collected, an underscore, the original file name. That date is `d` for every picture but one, whose `d` comes from an event a day earlier. The name is usually the same as `f`'s; a few differ where the site keeps the picture under another name |
 | `w`, `h`, `b` | width and height in pixels, and size in bytes |
 | `cd` | the day the Wayback Machine first saved it |
 | `sd` | the original server's last-modified date, usually the day it was uploaded (if found; nearly all have one) |
@@ -46,7 +46,7 @@ The keys are short to keep the file small. Fields marked "if found" are left out
 | `ds` | `d` is |
 |---|---|
 | `embedded` | the date stored inside the file (`ed`) |
-| `path` | the date in the original address (`pd`) |
+| `path` | the date in the original address (`pd`), except for two pictures whose date was read from the file name alone; they have no `pd` |
 | `server` | the server's last-modified date (`sd`); most pictures |
 | `forum` | the day it was first linked on a forum (`fd`) |
 | `capture` | the day the Wayback Machine first saved it (`cd`) |
@@ -57,14 +57,15 @@ The keys are short to keep the file small. Fields marked "if found" are left out
 | `event` | the day of the event the picture shows, known from other sources |
 | `copy:<how>` | the earliest date of another copy of the same picture, dated by `<how>` (one of the above) |
 
-For `listed`, the estimates, `event` and `copy:`, `d` is not one of the picture's own date fields; it is usually
+For `listed`, the estimates, `event` and `copy:`, `d` is usually not one of the picture's own date fields, and usually
 earlier than all of them.
 
 ## Things to know before drawing conclusions
 
 - **Dates mean "existed by this day".** Most are the day a file was uploaded or first saved, so many pictures were
   taken earlier. The estimates (`level`, `order`, `series`) are closer to when a picture was taken, and less certain.
-- **Only what the Wayback Machine saved is here.** The search covered 1999 to 2003, and most pictures linked in forum
+- **Only what the Wayback Machine saved is here.** The search covered 1999 to 2003 (one picture, dated by an event,
+  is from 2004), and most pictures linked in forum
   posts, especially on personal web space, were never archived. A missing subject or a thin month says more about
   what survived and where the search looked than about what players saw or shot.
 - **`s` is where a copy was found, not who made it.** Galleries, news sites and "screenshot of the day" features
@@ -104,11 +105,14 @@ or times out. The code is in `tools/` and the three page files, the data in `dat
   change to the page goes into both copies.
 - To preview it with the rest of the site (the logo and the links to the front page), serve a checkout of
   [anarchaeology.github.io](https://github.com/Anarchaeology/anarchaeology.github.io) at the root and this repository
-  under `/photos/`, then open http://localhost:8151/photos/:
+  under `/photos/`, then open http://localhost:8151/photos/. From PowerShell or cmd, at this repository's root:
 
   ```
   node tools/scripts/serve-mount.js ../anarchaeology.github.io 8151 /photos/=.
   ```
+
+  Git Bash rewrites `/photos/=.` into a Windows path, and the page then answers "not found"; there, put
+  `MSYS_NO_PATHCONV=1` in front of the command.
 
   Opening `index.html` straight from disk doesn't work: the browser won't let the page load its picture list.
 - What is on `main` is live within a minute or two (GitHub Pages). Wording shown on the page is checked by the
