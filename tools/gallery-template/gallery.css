@@ -24,6 +24,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { scroll-padding-top: 6.5rem; }   /* the sticky filter bar's two rows, so a tile scrolled to stays clear of it */
+@media (min-width: 761px) and (max-width: 880px) { html { scroll-padding-top: 9rem; } }   /* Search on a row of its own */
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--body); }
 a { color: var(--notum); text-underline-offset: 2px; }
 :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
@@ -56,7 +57,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 600; margin: 0; text-wrap
 .controls { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }   /* no top line: the header and the bar read as one block */
 .bar { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; align-items: center; padding-block: 0.6rem; }
-/* Two rows: Source and Date, then Search, the count, Clear filters and Random. */
+/* Two rows: Source, Date and Search (Search drops below the other two when they don't all fit), then the count,
+   Clear filters and Random. */
 .pickers { display: grid; gap: 0.6rem; flex: 1; }
 .pickers .row { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center; }
 .random { margin-left: auto; }
@@ -68,6 +70,9 @@ select, input[type="search"] { font: inherit; font-size: 0.9rem; color: var(--in
 .count { font: 0.8rem var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 21ch; }
 .count.on { color: var(--amber); }
 .clear.off { visibility: hidden; }
+/* Room for the longest month as the open list shows it, indented under its year, with the list's scrollbar
+   beside it; sized to the text alone, the scrollbar covered the year's last digit. */
+#when { min-width: 13em; }
 .pickers select.on, .pickers input.on { border-color: var(--notum); box-shadow: 0 0 0 1px var(--notum); }
 .clear, .random, .filter-note button { font: inherit; font-size: 0.8rem; color: var(--ink); background: var(--raised); border: 1px solid var(--line);
   border-radius: 3px; padding: 0.25rem 0.6rem; cursor: pointer; }
