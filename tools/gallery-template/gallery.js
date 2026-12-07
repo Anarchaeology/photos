@@ -106,9 +106,10 @@
     fromHash();
   }
 
-  function matches(p) {
+  // anyWhen: ignore the Date filter (to see which months the other filters leave).
+  function matches(p, anyWhen = false) {
     if (filter.site && p.s !== filter.site) return false;
-    if (filter.when && !p.d.startsWith(filter.when)) return false;
+    if (!anyWhen && filter.when && !p.d.startsWith(filter.when)) return false;
     if (filter.q && !p.search.includes(filter.q)) return false;
     return true;
   }
@@ -119,6 +120,16 @@
     render();
   }
 
+  // Greys out the years and months that Source and Search leave no pictures in, so the Date list never offers an empty
+  // page. The month already chosen stays available, so the list still shows it.
+  function greyWhen() {
+    const left = new Set();
+    for (const p of all) if (matches(p, true)) left.add(p.d.slice(0, 7));
+    for (const o of $('when').options)
+      o.disabled = Boolean(o.value) && o.value !== filter.when && ![...left].some(m => m.startsWith(o.value));
+    for (const g of $('when').querySelectorAll('optgroup')) g.disabled = [...g.children].every(o => o.disabled);
+  }
+
   function showNote() {
     const on = isFiltered() && !barInView;
     $('filter-note').hidden = !on;
@@ -126,7 +137,8 @@
   }
 
   function render() {
-    shown = all.filter(matches);
+    shown = all.filter(p => matches(p));
+    greyWhen();
     const filtered = isFiltered();
     $('count').textContent = filtered ? `${nf(shown.length)} of ${nf(all.length)} images` : `${nf(all.length)} images`;
     $('count').classList.toggle('on', filtered);

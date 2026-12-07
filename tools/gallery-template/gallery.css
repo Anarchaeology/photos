@@ -23,7 +23,7 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { scroll-padding-top: 5rem; }
+html { scroll-padding-top: 6.5rem; }   /* the sticky filter bar's two rows, so a tile scrolled to stays clear of it */
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--body); }
 a { color: var(--notum); text-underline-offset: 2px; }
 :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
@@ -152,7 +152,7 @@ select, input[type="search"] { font: inherit; font-size: 0.9rem; color: var(--in
   .random { margin-left: 0; }
   .pickers { min-width: 0; }
   /* Each label's words get the same width, so the three boxes start in one line. */
-  .pickers label { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: 3.4em minmax(0, 1fr); }
+  .pickers label { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: 4em minmax(0, 1fr); }
   .pickers select, .pickers input[type="search"] { width: 100%; max-width: none; min-width: 0; }   /* else the longest site name sets the width */
   .foot { padding-bottom: 5rem; }
   .v-keys { display: none; }
