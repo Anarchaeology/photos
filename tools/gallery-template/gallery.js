@@ -22,10 +22,12 @@
   const DATE_NAMES = { ed: 'Inside the file', pd: 'In the address', sd: 'Server', fd: 'Forum', cd: 'First archived' };
 
   let all = [], shown = [], current = -1, opener = null, barInView = true, viewTimer = 0, pendingLoad = null, dir = 1;
-  const filter = { site: '', q: '' };
-  const isFiltered = () => Boolean(filter.site || filter.q);
-  // Names the filters that are on, e.g. "cloudeh.50megs.com · “sgm”".
-  const describe = () => [filter.site, filter.q && `“${$('q').value.trim()}”`].filter(Boolean).join(' · ');
+  // when: a year ("2002") or a month ("2002-03"), matched against the start of each picture's date.
+  const filter = { site: '', when: '', q: '' };
+  const isFiltered = () => Boolean(filter.site || filter.when || filter.q);
+  const whenName = w => w.length > 4 ? `${MONTHS[+w.slice(5, 7) - 1]} ${w.slice(0, 4)}` : w;
+  // Names the filters that are on, e.g. "March 2002 · cloudeh.50megs.com · “sgm”".
+  const describe = () => [filter.when && whenName(filter.when), filter.site, filter.q && `“${$('q').value.trim()}”`].filter(Boolean).join(' · ');
   const nf = n => n.toLocaleString('en');
 
   const url = path => path.split('/').map(encodeURIComponent).join('/');
@@ -58,6 +60,18 @@
     const siteSel = $('site');
     for (const s of [...sites.keys()].sort()) siteSel.append(new Option(`${s} (${sites.get(s)})`, s));
     siteSel.onchange = () => { filter.site = siteSel.value; render(); };
+    // Dates by month, not by day: most dates only say a picture existed by then. Each year offers the whole year,
+    // then its months. (No counts: they would be wrong as soon as another filter is on.)
+    const months = [...new Set(all.map(p => p.d.slice(0, 7)))].sort();
+    const whenSel = $('when');
+    for (const y of [...new Set(months.map(m => m.slice(0, 4)))]) {
+      const group = document.createElement('optgroup');
+      group.label = y;
+      group.append(new Option(`All of ${y}`, y));
+      for (const m of months) if (m.startsWith(y)) group.append(new Option(whenName(m), m));
+      whenSel.append(group);
+    }
+    whenSel.onchange = () => { filter.when = whenSel.value; render(); };
     let timer;
     $('q').oninput = e => { clearTimeout(timer); timer = setTimeout(() => { filter.q = e.target.value.trim().toLowerCase(); render(); }, 150); };
     $('clear').onclick = $('note-clear').onclick = clearFilters;
@@ -92,16 +106,28 @@
     fromHash();
   }
 
-  function matches(p) {
+  // anyWhen: ignore the Date filter (to see which months the other filters leave).
+  function matches(p, anyWhen = false) {
     if (filter.site && p.s !== filter.site) return false;
+    if (!anyWhen && filter.when && !p.d.startsWith(filter.when)) return false;
     if (filter.q && !p.search.includes(filter.q)) return false;
     return true;
   }
 
   function clearFilters() {
-    filter.site = ''; filter.q = '';
-    $('site').value = ''; $('q').value = '';
+    filter.site = ''; filter.when = ''; filter.q = '';
+    $('site').value = ''; $('when').value = ''; $('q').value = '';
     render();
+  }
+
+  // Greys out the years and months that Source and Search leave no pictures in, so the Date list never offers an empty
+  // page. The month already chosen stays available, so the list still shows it.
+  function greyWhen() {
+    const left = new Set();
+    for (const p of all) if (matches(p, true)) left.add(p.d.slice(0, 7));
+    for (const o of $('when').options)
+      o.disabled = Boolean(o.value) && o.value !== filter.when && ![...left].some(m => m.startsWith(o.value));
+    for (const g of $('when').querySelectorAll('optgroup')) g.disabled = [...g.children].every(o => o.disabled);
   }
 
   function showNote() {
@@ -111,12 +137,14 @@
   }
 
   function render() {
-    shown = all.filter(matches);
+    shown = all.filter(p => matches(p));
+    greyWhen();
     const filtered = isFiltered();
     $('count').textContent = filtered ? `${nf(shown.length)} of ${nf(all.length)} images` : `${nf(all.length)} images`;
     $('count').classList.toggle('on', filtered);
     $('clear').classList.toggle('off', !filtered);
     $('site').classList.toggle('on', Boolean(filter.site));
+    $('when').classList.toggle('on', Boolean(filter.when));
     $('q').classList.toggle('on', Boolean(filter.q));
     showNote();
     if (!shown.length) {
