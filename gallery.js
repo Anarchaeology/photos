@@ -61,16 +61,14 @@
     for (const s of [...sites.keys()].sort()) siteSel.append(new Option(`${s} (${sites.get(s)})`, s));
     siteSel.onchange = () => { filter.site = siteSel.value; render(); };
     // Dates by month, not by day: most dates only say a picture existed by then. Each year offers the whole year,
-    // then its months.
-    const months = new Map();
-    for (const p of all) { const m = p.d.slice(0, 7); months.set(m, (months.get(m) || 0) + 1); }
+    // then its months. (No counts: they would be wrong as soon as another filter is on.)
+    const months = [...new Set(all.map(p => p.d.slice(0, 7)))].sort();
     const whenSel = $('when');
-    for (const y of [...new Set([...months.keys()].map(m => m.slice(0, 4)))].sort()) {
+    for (const y of [...new Set(months.map(m => m.slice(0, 4)))]) {
       const group = document.createElement('optgroup');
       group.label = y;
-      const inYear = [...months.keys()].filter(m => m.startsWith(y)).sort();
-      group.append(new Option(`All of ${y} (${nf(inYear.reduce((n, m) => n + months.get(m), 0))})`, y));
-      for (const m of inYear) group.append(new Option(`${whenName(m)} (${nf(months.get(m))})`, m));
+      group.append(new Option(`All of ${y}`, y));
+      for (const m of months) if (m.startsWith(y)) group.append(new Option(whenName(m), m));
       whenSel.append(group);
     }
     whenSel.onchange = () => { filter.when = whenSel.value; render(); };

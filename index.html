@@ -30,13 +30,17 @@
 <nav class="controls" aria-label="Filters">
   <div class="wrap bar">
     <div class="pickers">
-      <label>Source <select id="site"><option value="">All sources</option></select></label>
-      <label>Date <select id="when"><option value="">All dates</option></select></label>
-      <label>Search <input id="q" type="search" placeholder="file, site or folder" autocomplete="off"></label>
-      <span class="count" id="count"></span>
-      <button type="button" class="clear off" id="clear">Clear filters</button>
+      <div class="row">
+        <label>Source <select id="site"><option value="">All sources</option></select></label>
+        <label>Date <select id="when"><option value="">All dates</option></select></label>
+      </div>
+      <div class="row">
+        <label>Search <input id="q" type="search" placeholder="file, site or folder" autocomplete="off"></label>
+        <span class="count" id="count"></span>
+        <button type="button" class="clear off" id="clear">Clear filters</button>
+        <button type="button" class="random" id="random" title="Open a random picture from the ones shown">Random</button>
+      </div>
     </div>
-    <button type="button" class="random" id="random" title="Open a random picture from the ones shown">Random</button>
   </div>
 </nav>
 
