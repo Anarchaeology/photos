@@ -106,6 +106,8 @@ select, input[type="search"] { font: inherit; font-size: 0.9rem; color: var(--in
 .sources li { break-inside: avoid; padding: 0.15rem 0; overflow-wrap: anywhere; }
 .sources small { font: 0.75rem var(--mono); color: var(--muted); }
 .foot { padding-block: 1rem 2.5rem; font: 0.75rem var(--mono); color: var(--muted); }
+.foot .sep { color: var(--line); }
+#built:empty + .sep { display: none; }   /* (no picture list loaded, no date to separate) */
 
 /* Viewer */
 #viewer { position: fixed; inset: 0; z-index: 20; background: #070a0b; color: #e3ebe8; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
