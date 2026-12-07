@@ -68,8 +68,6 @@ select, input[type="search"] { font: inherit; font-size: 0.9rem; color: var(--in
 .count { font: 0.8rem var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 21ch; }
 .count.on { color: var(--amber); }
 .clear.off { visibility: hidden; }
-/* The Date list is right-aligned, so its years line up in one column. */
-#when optgroup, #when option { direction: rtl; text-align: right; }
 .pickers select.on, .pickers input.on { border-color: var(--notum); box-shadow: 0 0 0 1px var(--notum); }
 .clear, .random, .filter-note button { font: inherit; font-size: 0.8rem; color: var(--ink); background: var(--raised); border: 1px solid var(--line);
   border-radius: 3px; padding: 0.25rem 0.6rem; cursor: pointer; }
