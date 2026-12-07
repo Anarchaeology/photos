@@ -151,8 +151,9 @@ select, input[type="search"] { font: inherit; font-size: 0.9rem; color: var(--in
   .clear { margin-left: auto; }
   .random { margin-left: 0; }
   .pickers { min-width: 0; }
-  .pickers label { flex: 1 1 100%; min-width: 0; }
-  .pickers select, .pickers input[type="search"] { flex: 1; max-width: none; min-width: 0; }   /* else the longest site name sets the width */
+  /* Each label's words get the same width, so the three boxes start in one line. */
+  .pickers label { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: 3.4em minmax(0, 1fr); }
+  .pickers select, .pickers input[type="search"] { width: 100%; max-width: none; min-width: 0; }   /* else the longest site name sets the width */
   .foot { padding-bottom: 5rem; }
   .v-keys { display: none; }
   .v-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
