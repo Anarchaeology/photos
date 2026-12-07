@@ -1,0 +1,18 @@
+# Anarchaeology Photos
+
+> Images from the early days of Anarchy Online, recovered from the Wayback Machine: about 3,500 pictures from fan
+> sites, guild pages and official pages, nearly all from 1999 to 2003, each dated as early as the evidence allows.
+
+To learn what pictures there are, read the picture list below, one request, rather than the page or the pictures:
+the page builds its grid with a script, and the site is hosted on GitHub Pages, which answers many requests in a
+short time with "429 Rate limit exceeded". Fetch pictures themselves only as needed, one at a time. The list's keys
+are one or two letters; the guide below explains them.
+
+## Data
+
+- [Every picture](https://anarchaeology.github.io/photos/data/photos.json): one record per picture, with its date and how that date is known, the site it came from, its original address, its saved copy on the Wayback Machine and its file (JSON, 1.6 MB)
+
+## Optional
+
+- [How the pictures were found and dated](https://anarchaeology.github.io/photos/#about)
+- [A guide to the data, and the source code](https://raw.githubusercontent.com/Anarchaeology/photos/main/AGENTS.md)

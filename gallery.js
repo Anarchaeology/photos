@@ -55,7 +55,7 @@
     const sites = new Map();
     for (const p of all) sites.set(p.s, (sites.get(p.s) || 0) + 1);
 
-    if (data.built) $('built').textContent = `List updated ${longDate(data.built)}.`;
+    if (data.built) $('built').textContent = `List updated ${longDate(data.built)}`;
 
     const siteSel = $('site');
     for (const s of [...sites.keys()].sort()) siteSel.append(new Option(`${s} (${sites.get(s)})`, s));
