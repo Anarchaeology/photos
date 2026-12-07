@@ -8,4 +8,6 @@ Every picture links back to its saved copy on the Wayback Machine, and each one 
 
 How the site is built and how pictures are added: [tools/README.md](tools/README.md).
 
+For a guide to the data, written for AI agents and useful to anyone, see [AGENTS.md](AGENTS.md); `llms.txt` (served at `/photos/llms.txt`) points agents to it and to the picture list.
+
 Anarchy Online and its artwork belong to Funcom. Screenshots belong to the players and sites that made them. This is a non-commercial fan archive kept for history — to ask for a picture to be removed or credited, [open an issue](https://github.com/Anarchaeology/photos/issues).
