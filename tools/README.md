@@ -70,6 +70,12 @@ Pages answer every request from that visitor with "429 Rate limit exceeded", acr
 minutes. Pictures keep their cells between runs, so adding one redraws only one sheet; a picture not yet in a sheet
 shows its own thumbnail.
 
+A share page, `s/<id>.html`, is what the viewer's "Copy link" button copies: it sends a reader on to the picture
+(`#<id>`) and gives a chat app the picture's own card, with the picture itself as its image. Discord drops the part of a
+link after `#`, so a link to `#<id>` shows the gallery's card. The card's image is the full-size file already on the site
+(for a file over 5 MB, its thumbnail). `BuildGallery.cs` and `AddPicture.cs` write the share pages themselves (they run
+`BuildSharePages.cs`); run it alone after changing `data/photos.json` any other way.
+
 Preview locally with `node scripts/serve-mount.js .. 8768` and open http://localhost:8768 (links to the other
 sections only work on the live site; opening `index.html`
 straight from disk doesn't work: the browser won't let the page load its picture list).
@@ -89,8 +95,9 @@ visitors' browsers may keep the old picture list for up to 10 minutes.
 | `DateMiaJong.cs`, `MiaLevels.cs` | Date pictures from a player's numbered screenshot log and character level history |
 | `CrawlSiteImages.cs` | Polite crawler (respects robots.txt) listing a live site's pictures |
 | `BuildOrgSitesPage.cs` | Builds the page listing org websites from Funcom's org directory and whether they still answer |
-| `AddPicture.cs` | Adds one reviewed picture straight to the built site (photo, thumbnail, record in `data/photos.json`), for when the collection folder isn't at hand; run `BuildSheets.cs` after it |
+| `AddPicture.cs` | Adds one reviewed picture straight to the built site (photo, thumbnail, record in `data/photos.json`), for when the collection folder isn't at hand, and its share page; run `BuildSheets.cs` after it |
 | `BuildSheets.cs` | Makes the grid's sprite sheets (`sheets/`, `data/sheets.json`) from the thumbnails |
+| `BuildSharePages.cs` | Writes each picture's share page (`s/<id>.html`), whose link shows the picture in a chat app's card |
 | `MakeLogo.cs` | Makes `logo.png` and `favicon.png` from a picture |
 | `ConvertWebp.cs` | Converts WebP downloads to PNG |
 

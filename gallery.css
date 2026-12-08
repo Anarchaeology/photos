@@ -23,6 +23,12 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* A link to one picture: the viewer's dark screen from the start, its controls and the gallery under it hidden, until
+   the picture list has arrived and gallery.js opens the picture (or, if it isn't in the list, shows the gallery). */
+html.opening body { overflow: hidden; }
+html.opening #v-loading[hidden] { display: block !important; }
+html.opening #viewer[hidden] { display: grid !important; }
+html.opening .v-top > *, html.opening .v-nav, html.opening .v-info { visibility: hidden; }
 html { scroll-padding-top: 6.5rem; }   /* the sticky filter bar's two rows, so a tile scrolled to stays clear of it */
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--body); }
 a { color: var(--notum); text-underline-offset: 2px; }
@@ -130,7 +136,10 @@ select, input[type="search"] { font: inherit; font-size: 0.9rem; color: var(--in
 .v-pos { font: 500 0.85rem var(--mono); font-variant-numeric: tabular-nums; flex: none; }
 .v-filter { font: 0.8rem var(--mono); color: #e2a35a; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v-keys { color: #7f908b; }
-.v-close { margin-left: auto; font: inherit; color: #e3ebe8; background: #1d292e; border: 1px solid #2d3d43; border-radius: 3px; padding: 0.3rem 0.8rem; cursor: pointer; }
+.v-close, .v-link { margin-left: auto; font: inherit; color: #e3ebe8; background: #1d292e; border: 1px solid #2d3d43; border-radius: 3px; padding: 0.3rem 0.8rem; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.v-link { min-width: 8.5em; text-align: center; box-sizing: border-box; }   /* the same width whatever it says */
+.v-said + .v-close, .v-link + .v-close { margin-left: 0; }
+.v-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* read out, not shown */
 .v-main { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; min-height: 0; }
 .v-stage { position: relative; min-height: 0; overflow: hidden; touch-action: pan-y; }
 #v-img { position: absolute; inset: 0; margin: auto; max-width: calc(100% - 24px); max-height: calc(100% - 24px); background-repeat: no-repeat; }
