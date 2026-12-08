@@ -95,13 +95,33 @@
     $('v-close').onclick = close;
     // The link to the picture shown is its share page, s/<id>.html (tools/BuildSharePages.cs), which sends a reader on
     // to #<id> and gives a chat app the picture's own card: Discord drops the part after "#", so a link to #<id>
-    // showed the gallery's card. A click copies it; a right-click or a long press can copy it too.
+    // showed the gallery's card. A click copies it; a right-click or a long press can copy it too. Where the browser
+    // has no clipboard API (a page not served over https, some apps' built-in browsers), the older copy command is
+    // tried. What happened is shown on the button and read out to a screen reader (v-said).
+    const copyText = text => {
+      if (navigator.clipboard) return navigator.clipboard.writeText(text);
+      const box = document.createElement('textarea');
+      box.value = text;
+      box.setAttribute('readonly', '');
+      box.style.cssText = 'position: fixed; top: 0; opacity: 0';
+      document.body.append(box);
+      box.select();
+      let done = false;
+      try { done = document.execCommand('copy'); } catch (err) { done = false; }
+      box.remove();
+      return done ? Promise.resolve() : Promise.reject(new Error('copy'));
+    };
     $('v-link').onclick = e => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
       e.preventDefault();
       const a = $('v-link');
-      const said = text => { a.textContent = text; clearTimeout(a.timer); a.timer = setTimeout(() => { a.textContent = 'Copy link'; }, 1500); };
-      navigator.clipboard.writeText(a.href).then(() => said('Link copied'), () => said('Could not copy'));
+      const said = text => {
+        a.textContent = $('v-said').textContent = text;
+        clearTimeout(a.timer);
+        a.timer = setTimeout(() => { a.textContent = 'Copy link'; $('v-said').textContent = ''; }, 1500);
+        a.focus({ preventScroll: true });
+      };
+      copyText(a.href).then(() => said('Link copied'), () => said('Could not copy'));
     };
     $('v-prev').onclick = () => step(-1);
     $('v-next').onclick = () => step(1);

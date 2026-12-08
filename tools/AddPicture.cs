@@ -7,9 +7,9 @@
 //   dotnet run AddPicture.cs -- REVIEWFOLDER "site\folders\date_name.jpg" SITEFOLDER
 //
 // REVIEWFOLDER is a folder made by FetchWaybackPlan.cs (the picture plus its row in manifest.tsv); the second argument
-// is the picture's path in it, as manifest.tsv lists it. Afterwards run BuildSheets.cs, which puts the new picture in
-// the grid's sprite sheets (until then its tile shows its own thumbnail), and BuildSharePages.cs, which writes its
-// share page.
+// is the picture's path in it, as manifest.tsv lists it. It also writes the picture's share page (it runs
+// BuildSharePages.cs). Afterwards run BuildSheets.cs, which puts the new picture in the grid's sprite sheets (until
+// then its tile shows its own thumbnail).
 
 #:package System.Drawing.Common@9.0.0
 #:property NoWarn=CA1416;IL2026;IL3050
@@ -65,8 +65,21 @@ root["photos"] = new JsonArray(sorted.ToArray());
 root["built"] = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 File.WriteAllText(jsonPath, root.ToJsonString());
 Console.WriteLine($"added {relWeb} ({w}x{h}, {f[0]} {f[1]}) as #{id}; the site now has {sorted.Count} pictures");
-Console.WriteLine("Now run BuildSheets.cs to add it to the grid's sprite sheets, and BuildSharePages.cs for its share page.");
+if (WriteSharePages(siteDir) != 0) return 1;
+Console.WriteLine("Now run BuildSheets.cs to add it to the grid's sprite sheets.");
 return 0;
+
+// Writes the pictures' share pages with BuildSharePages.cs (beside this tool), so the viewer's Copy link never hands
+// out the address of a page that isn't there (code review of the share pages).
+static int WriteSharePages(string siteDir)
+{
+    string tool = Path.Combine(AppContext.GetData("EntryPointFileDirectoryPath") as string ?? Environment.CurrentDirectory, "BuildSharePages.cs");
+    if (!File.Exists(tool)) { Console.Error.WriteLine($"{tool} not found: run BuildSharePages.cs by hand"); return 1; }
+    using var run = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("dotnet", ["run", tool, "--", Path.GetFullPath(siteDir)]) { UseShellExecute = false })!;
+    run.WaitForExit();
+    if (run.ExitCode != 0) Console.Error.WriteLine("BuildSharePages.cs failed: run it by hand");
+    return run.ExitCode;
+}
 
 static void MakeThumb(Image img, string path)
 {

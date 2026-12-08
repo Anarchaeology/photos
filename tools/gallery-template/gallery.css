@@ -131,7 +131,9 @@ select, input[type="search"] { font: inherit; font-size: 0.9rem; color: var(--in
 .v-filter { font: 0.8rem var(--mono); color: #e2a35a; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v-keys { color: #7f908b; }
 .v-close, .v-link { margin-left: auto; font: inherit; color: #e3ebe8; background: #1d292e; border: 1px solid #2d3d43; border-radius: 3px; padding: 0.3rem 0.8rem; cursor: pointer; text-decoration: none; white-space: nowrap; }
-.v-link + .v-close { margin-left: 0; }
+.v-link { min-width: 8.5em; text-align: center; box-sizing: border-box; }   /* the same width whatever it says */
+.v-said + .v-close, .v-link + .v-close { margin-left: 0; }
+.v-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* read out, not shown */
 .v-main { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; min-height: 0; }
 .v-stage { position: relative; min-height: 0; overflow: hidden; touch-action: pan-y; }
 #v-img { position: absolute; inset: 0; margin: auto; max-width: calc(100% - 24px); max-height: calc(100% - 24px); background-repeat: no-repeat; }

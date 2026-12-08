@@ -5,7 +5,7 @@ into it. The site was first built from a **collection folder** outside this repo
 its `manifest.tsv`). That folder is gone, so this repository is now the collection: the full-size pictures (one
 folder per site at the top level, so a picture's address is `/photos/<site>/...`), their thumbnails in `thumbs/`,
 the grid's sprite sheets in `sheets/` (listed in `data/sheets.json`) and every picture's record in
-`data/photos.json`. New pictures go in with `AddPicture.cs`, then `BuildSheets.cs` and `BuildSharePages.cs`; `BuildGallery.cs` and
+`data/photos.json`. New pictures go in with `AddPicture.cs`, then `BuildSheets.cs`; `BuildGallery.cs` and
 `FindDuplicates.cs` need the collection's `manifest.tsv`, which `scripts/manifest_from_site.py` writes from
 `data/photos.json`.
 
@@ -58,22 +58,23 @@ page files, and removes files for pictures no longer in the collection. It also 
 like ads (ad blockers hide those); give such pictures another name in the collection's `site_names.tsv`
 (collection path, tab, name on the site).
 
-Then, and after every `AddPicture.cs`, update the grid's sprite sheets and the pictures' share pages:
+Then, and after every `AddPicture.cs`, update the grid's sprite sheets:
 
 ```
 dotnet run BuildSheets.cs -- ..
-dotnet run BuildSharePages.cs -- ..
 ```
-
-A share page, `s/<id>.html`, is what the viewer's "Copy link" button copies: it sends a reader on to the picture
-(`#<id>`) and gives a chat app the picture's own card, with the picture itself as its image. Discord drops the part of a
-link after `#`, so a link to `#<id>` shows the gallery's card. The card's image is the full-size file already on the site.
 
 The grid draws its tiles from sheets of up to 48 pictures of one month, so scrolling through the whole gallery
 fetches about a hundred images instead of one thumbnail per picture. Thousands of requests in a burst make GitHub
 Pages answer every request from that visitor with "429 Rate limit exceeded", across the whole site, for a few
 minutes. Pictures keep their cells between runs, so adding one redraws only one sheet; a picture not yet in a sheet
 shows its own thumbnail.
+
+A share page, `s/<id>.html`, is what the viewer's "Copy link" button copies: it sends a reader on to the picture
+(`#<id>`) and gives a chat app the picture's own card, with the picture itself as its image. Discord drops the part of a
+link after `#`, so a link to `#<id>` shows the gallery's card. The card's image is the full-size file already on the site
+(for a file over 5 MB, its thumbnail). `BuildGallery.cs` and `AddPicture.cs` write the share pages themselves (they run
+`BuildSharePages.cs`); run it alone after changing `data/photos.json` any other way.
 
 Preview locally with `node scripts/serve-mount.js .. 8768` and open http://localhost:8768 (links to the other
 sections only work on the live site; opening `index.html`
@@ -94,7 +95,7 @@ visitors' browsers may keep the old picture list for up to 10 minutes.
 | `DateMiaJong.cs`, `MiaLevels.cs` | Date pictures from a player's numbered screenshot log and character level history |
 | `CrawlSiteImages.cs` | Polite crawler (respects robots.txt) listing a live site's pictures |
 | `BuildOrgSitesPage.cs` | Builds the page listing org websites from Funcom's org directory and whether they still answer |
-| `AddPicture.cs` | Adds one reviewed picture straight to the built site (photo, thumbnail, record in `data/photos.json`), for when the collection folder isn't at hand; run `BuildSheets.cs` and `BuildSharePages.cs` after it |
+| `AddPicture.cs` | Adds one reviewed picture straight to the built site (photo, thumbnail, record in `data/photos.json`), for when the collection folder isn't at hand, and its share page; run `BuildSheets.cs` after it |
 | `BuildSheets.cs` | Makes the grid's sprite sheets (`sheets/`, `data/sheets.json`) from the thumbnails |
 | `BuildSharePages.cs` | Writes each picture's share page (`s/<id>.html`), whose link shows the picture in a chat app's card |
 | `MakeLogo.cs` | Makes `logo.png` and `favicon.png` from a picture |

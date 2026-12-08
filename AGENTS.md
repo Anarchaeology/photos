@@ -96,8 +96,8 @@ will do. From a clone, `f` and `t` are paths from the repository's root.
 
 ## Searching the repository
 
-Leave out the site folders and `thumbs/`: they hold thousands of images, and a search from the root drowns in them
-or times out. The code is in `tools/` and the three page files, the data in `data/`. To find a picture, search
+Leave out the site folders, `thumbs/` and `s/`: the first two hold thousands of images, and a search from the root
+drowns in them or times out; `s/` holds a share page per picture, each repeating its site and file name. The code is in `tools/` and the three page files, the data in `data/`. To find a picture, search
 `data/photos.json`.
 
 ## Changing the page

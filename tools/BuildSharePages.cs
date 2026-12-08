@@ -5,13 +5,15 @@
 // card (the picture itself as the image, its date, the site it came from) and sends a reader on at once to
 // ../#<id> by script, not <meta refresh>: a chat app runs no script, and one that followed a refresh would read the
 // gallery's card instead. Without script, the page shows the picture and a link on. Not for search engines.
-// The card's image is the full-size file already on the site: nothing is copied.
+// The card's image is the full-size file already on the site (nothing is copied), or for a file over 5 MB its
+// thumbnail: chat apps fetch only so much for a card.
 //
 // Needs the .NET 10 SDK:
 //   dotnet run BuildSharePages.cs -- SITEFOLDER [--site-url URL]
 //
 // Reads SITEFOLDER\data\photos.json and writes SITEFOLDER\s\<id>.html; a page for a picture no longer in the list is
-// removed. Run it after AddPicture.cs or BuildGallery.cs, as BuildSheets.cs. --site-url is the photos section's public
+// removed. AddPicture.cs and BuildGallery.cs run it themselves; run it alone after changing photos.json any other way.
+// --site-url is the photos section's public
 // address (default https://anarchaeology.github.io/photos/): a card's image needs a full address.
 
 using System.Globalization;
@@ -23,7 +25,11 @@ string? siteDir = null;
 string siteUrl = "https://anarchaeology.github.io/photos/";
 for (int i = 0; i < args.Length; i++)
 {
-    if (args[i] == "--site-url" && i + 1 < args.Length) siteUrl = args[++i].TrimEnd('/') + "/";
+    if (args[i] == "--site-url")
+    {
+        if (i + 1 >= args.Length) { Console.Error.WriteLine("--site-url needs an address"); return 2; }
+        siteUrl = args[++i].TrimEnd('/') + "/";
+    }
     else if (args[i].StartsWith('-')) { Console.Error.WriteLine($"Unknown option: {args[i]}"); return 2; }
     else siteDir = args[i];
 }
@@ -39,6 +45,9 @@ const string CardColor = "#c46a2c";
 // A picture narrower than this gets the small card (the picture beside the text) rather than the large one (the
 // picture across the card), where it would be blown up and blurred.
 const int LargeCardWidth = 400;
+// A file bigger than this is too big for a card's image (chat apps and X fetch only a few MB): its thumbnail is used
+// instead, with the small card. Two pictures, both large maps.
+const long CardImageBytes = 5_000_000;
 
 static string Enc(string s) => WebUtility.HtmlEncode(s);
 static string UrlPath(string path) => string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
@@ -56,7 +65,8 @@ foreach (var p in doc.RootElement.GetProperty("photos").EnumerateArray())
     string site = p.GetProperty("s").GetString()!, file = p.GetProperty("f").GetString()!, thumb = p.GetProperty("t").GetString()!;
     int w = p.GetProperty("w").GetInt32(), h = p.GetProperty("h").GetInt32();
     string desc = p.TryGetProperty("wb", out _) ? $"A picture from {site}, saved by the Wayback Machine." : $"A picture from {site}.";
-    string image = siteUrl + UrlPath(file);
+    bool huge = p.GetProperty("b").GetInt64() > CardImageBytes;
+    string image = siteUrl + UrlPath(huge ? thumb : file);
     string page =
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
@@ -66,10 +76,10 @@ foreach (var p in doc.RootElement.GetProperty("photos").EnumerateArray())
         "<meta property=\"og:site_name\" content=\"Anarchaeology / Photos\">\n" +
         $"<meta property=\"og:title\" content=\"{Enc(date)}\">\n<meta property=\"og:description\" content=\"{Enc(desc)}\">\n" +
         $"<meta property=\"og:image\" content=\"{Enc(image)}\">\n" +
-        $"<meta property=\"og:image:width\" content=\"{w}\">\n<meta property=\"og:image:height\" content=\"{h}\">\n" +
-        $"<meta name=\"twitter:card\" content=\"{(w >= LargeCardWidth ? "summary_large_image" : "summary")}\">\n" +
+        (huge ? "" : $"<meta property=\"og:image:width\" content=\"{w}\">\n<meta property=\"og:image:height\" content=\"{h}\">\n") +
+        $"<meta name=\"twitter:card\" content=\"{(w >= LargeCardWidth && !huge ? "summary_large_image" : "summary")}\">\n" +
         $"<meta name=\"theme-color\" content=\"{CardColor}\">\n" +
-        "<link rel=\"icon\" type=\"image/png\" href=\"/favicon.png\">\n" +
+        $"<link rel=\"icon\" type=\"image/png\" href=\"{Enc(new Uri(new Uri(siteUrl), "/favicon.png").AbsoluteUri)}\">\n" +
         $"<script>location.replace('../#{id}')</script>\n" +
         "</head>\n<body style=\"background:#111;color:#ddd;font-family:system-ui,sans-serif;margin:2rem\">\n" +
         $"<p><a href=\"../#{id}\" style=\"color:#e2a35a\">This picture in the gallery</a> · {Enc(date)} · {Enc(site)}</p>\n" +
@@ -77,7 +87,8 @@ foreach (var p in doc.RootElement.GetProperty("photos").EnumerateArray())
         "</body>\n</html>\n";
     string path = Path.Combine(outDir, id + ".html");
     written.Add(Path.GetFileName(path));
-    if (File.Exists(path) && File.ReadAllText(path) == page) continue;
+    // (compared without regard to line endings: a Windows checkout may have turned them into CRLF)
+    if (File.Exists(path) && File.ReadAllText(path).Replace("\r\n", "\n") == page) continue;
     File.WriteAllText(path, page, new UTF8Encoding(false));
     changed++;
 }

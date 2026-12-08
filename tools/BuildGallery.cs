@@ -19,8 +19,8 @@
 //
 // Re-running is incremental: existing thumbnails and copies are kept, and files for pictures no longer in
 // the manifest are removed from SITEFOLDER's site folders and thumbs/ (files at its top level, data/, sheets/, s/ and
-// tools/ are never touched). Run BuildSheets.cs and BuildSharePages.cs afterwards so the grid's sprite sheets and the
-// pictures' share pages include any new pictures.
+// tools/ are never touched). It ends by writing the pictures' share pages (it runs BuildSharePages.cs). Run
+// BuildSheets.cs afterwards so the grid's sprite sheets include any new pictures.
 
 #:package System.Drawing.Common@9.0.0
 #:property NoWarn=CA1416;IL2026;IL3050
@@ -200,14 +200,26 @@ long siteBytes = Directory.EnumerateFiles(siteDir, "*", SearchOption.AllDirector
     .Where(p => !p.Contains(Path.DirectorySeparatorChar + ".git" + Path.DirectorySeparatorChar)).Sum(p => new FileInfo(p).Length);
 Console.WriteLine($"{photos.Count} pictures   thumbnails made: {thumbsMade}   full-size copied: {(link ? "none (--link preview)" : copied.ToString())}   " +
                   $"removed: {removed}   skipped: {skipped}");
-Console.WriteLine("Now run BuildSheets.cs and BuildSharePages.cs so the grid's sprite sheets and the share pages match.");
+Console.WriteLine("Now run BuildSheets.cs so the grid's sprite sheets match.");
 Console.WriteLine($"Site folder: {siteDir} ({siteBytes / 1048576.0:0} MB)");
 if (adLike.Count > 0)
 {
     Console.WriteLine($"{adLike.Count} site names look like ads and may be hidden by ad blockers (rename them in site_names.tsv):");
     foreach (string s in adLike) Console.WriteLine("  " + s);
 }
-return 0;
+return WriteSharePages(siteDir) == 0 ? 0 : 1;
+
+// Writes the pictures' share pages with BuildSharePages.cs (beside this tool), so the viewer's Copy link never hands
+// out the address of a page that isn't there (code review of the share pages).
+static int WriteSharePages(string siteDir)
+{
+    string tool = Path.Combine(AppContext.GetData("EntryPointFileDirectoryPath") as string ?? Environment.CurrentDirectory, "BuildSharePages.cs");
+    if (!File.Exists(tool)) { Console.Error.WriteLine($"{tool} not found: run BuildSharePages.cs by hand"); return 1; }
+    using var run = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("dotnet", ["run", tool, "--", Path.GetFullPath(siteDir)]) { UseShellExecute = false })!;
+    run.WaitForExit();
+    if (run.ExitCode != 0) Console.Error.WriteLine("BuildSharePages.cs failed: run it by hand");
+    return run.ExitCode;
+}
 
 // The path as spelled on disk, one folder at a time (rel uses "/", is under root, and exists).
 static string OnDiskCase(string root, string rel)
