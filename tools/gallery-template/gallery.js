@@ -45,8 +45,8 @@
   Promise.all([getJson('data/photos.json', 1), getJson('data/sheets.json', 3).catch(() => null)])
     .then(([data, sheetList]) => init(data, sheetList))
     .catch(() => { $('grid').innerHTML = '<p class="empty">The picture list could not be loaded.</p>'; })
-    // A link to one picture started on the viewer's dark screen (index.html): the picture is open now, or isn't in the
-    // list, or the list didn't load. Either way the page is itself again.
+    // A link to one picture started on the viewer's dark screen (index.html); init() ends that before it opens the
+    // picture, and this ends it if the list didn't load.
     .finally(() => document.documentElement.classList.remove('opening'));
 
   function init(data, sheetList) {
@@ -136,6 +136,8 @@
     window.addEventListener('resize', () => { if (!$('viewer').hidden) fit(shown[current]); });
 
     render();
+    // the viewer's controls are shown again before a linked picture opens, so open() can put focus on Close
+    document.documentElement.classList.remove('opening');
     fromHash();
   }
 

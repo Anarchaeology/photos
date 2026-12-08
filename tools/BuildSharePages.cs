@@ -79,7 +79,8 @@ foreach (var p in doc.RootElement.GetProperty("photos").EnumerateArray())
         (huge ? "" : $"<meta property=\"og:image:width\" content=\"{w}\">\n<meta property=\"og:image:height\" content=\"{h}\">\n") +
         $"<meta name=\"twitter:card\" content=\"{(w >= LargeCardWidth && !huge ? "summary_large_image" : "summary")}\">\n" +
         $"<meta name=\"theme-color\" content=\"{CardColor}\">\n" +
-        $"<link rel=\"icon\" type=\"image/png\" href=\"{Enc(new Uri(new Uri(siteUrl), "/favicon.png").AbsoluteUri)}\">\n" +
+        // the site's icon, in the folder above the photos section's (as index.html's)
+        $"<link rel=\"icon\" type=\"image/png\" href=\"{Enc(new Uri(new Uri(siteUrl), "../favicon.png").AbsoluteUri)}\">\n" +
         $"<script>location.replace('../#{id}')</script>\n" +
         "</head>\n<body style=\"background:#111;color:#ddd;font-family:system-ui,sans-serif;margin:2rem\">\n" +
         $"<p><a href=\"../#{id}\" style=\"color:#e2a35a\">This picture in the gallery</a> · {Enc(date)} · {Enc(site)}</p>\n" +
