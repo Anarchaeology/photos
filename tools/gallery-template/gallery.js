@@ -44,7 +44,10 @@
   // picture's own thumbnail instead.
   Promise.all([getJson('data/photos.json', 1), getJson('data/sheets.json', 3).catch(() => null)])
     .then(([data, sheetList]) => init(data, sheetList))
-    .catch(() => { $('grid').innerHTML = '<p class="empty">The picture list could not be loaded.</p>'; });
+    .catch(() => { $('grid').innerHTML = '<p class="empty">The picture list could not be loaded.</p>'; })
+    // A link to one picture started on the viewer's dark screen (index.html): the picture is open now, or isn't in the
+    // list, or the list didn't load. Either way the page is itself again.
+    .finally(() => document.documentElement.classList.remove('opening'));
 
   function init(data, sheetList) {
     all = data.photos;

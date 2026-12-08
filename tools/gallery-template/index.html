@@ -18,6 +18,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap">
 <link rel="stylesheet" href="gallery.css">
+<!-- A link to one picture (#<id>) opens on the viewer's dark screen, not the gallery, until the picture list has arrived (gallery.js) -->
+<script>if (/^#[0-9a-f]{10}$/.test(location.hash)) document.documentElement.classList.add('opening');</script>
 <link rel="alternate" type="text/plain" href="llms.txt" title="For AI agents: where the data is">
 </head>
 <body>
