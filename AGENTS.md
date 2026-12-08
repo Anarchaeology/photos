@@ -88,6 +88,7 @@ will do. From a clone, `f` and `t` are paths from the repository's root.
 | `<site>/…` | the full-size pictures, one folder per site at the top level (about 200 folders) |
 | `thumbs/` | the thumbnails, in the same folders |
 | `data/sheets.json`, `sheets/` | the sprite sheets the grid draws its tiles from, up to 48 pictures each, so scrolling the grid fetches about a hundred images rather than thousands (written by `tools/BuildSheets.cs`) |
+| `s/<id>.html` | a share page for each picture: a link to it shows the picture in a chat app's card, and it sends a reader on to `#<id>` (written by `tools/BuildSharePages.cs`) |
 | `index.html`, `gallery.js`, `gallery.css` | the page |
 | `tools/gallery-template/` | the page's template, the same three files (`index.html` with `{{TITLE}}` and `{{CONTACT}}` where the built page has the site's name and the removal link) |
 | `tools/` | the C# tools that find, date and add pictures and build the page; `tools/scripts/` the helper scripts. `tools/README.md` explains adding pictures and building |

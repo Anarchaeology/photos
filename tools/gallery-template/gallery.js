@@ -93,6 +93,16 @@
       open(+tile.dataset.i, true);
     });
     $('v-close').onclick = close;
+    // The link to the picture shown is its share page, s/<id>.html (tools/BuildSharePages.cs), which sends a reader on
+    // to #<id> and gives a chat app the picture's own card: Discord drops the part after "#", so a link to #<id>
+    // showed the gallery's card. A click copies it; a right-click or a long press can copy it too.
+    $('v-link').onclick = e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      const a = $('v-link');
+      const said = text => { a.textContent = text; clearTimeout(a.timer); a.timer = setTimeout(() => { a.textContent = 'Copy link'; }, 1500); };
+      navigator.clipboard.writeText(a.href).then(() => said('Link copied'), () => said('Could not copy'));
+    };
     $('v-prev').onclick = () => step(-1);
     $('v-next').onclick = () => step(1);
     document.addEventListener('keydown', onKey);
@@ -312,6 +322,7 @@
     if (wait) { pendingLoad = load; viewTimer = setTimeout(load, 500); } else load();   // (500 ms: in case the key-up is missed)
 
     $('v-pos').textContent = `${current + 1} / ${shown.length}`;
+    $('v-link').href = `s/${p.id}.html`;
     $('v-filter').hidden = !isFiltered();
     $('v-filter').textContent = isFiltered() ? `Filtered: ${describe()}` : '';
     $('v-prev').disabled = current === 0;

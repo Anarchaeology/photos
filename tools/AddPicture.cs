@@ -8,7 +8,8 @@
 //
 // REVIEWFOLDER is a folder made by FetchWaybackPlan.cs (the picture plus its row in manifest.tsv); the second argument
 // is the picture's path in it, as manifest.tsv lists it. Afterwards run BuildSheets.cs, which puts the new picture in
-// the grid's sprite sheets (until then its tile shows its own thumbnail).
+// the grid's sprite sheets (until then its tile shows its own thumbnail), and BuildSharePages.cs, which writes its
+// share page.
 
 #:package System.Drawing.Common@9.0.0
 #:property NoWarn=CA1416;IL2026;IL3050
@@ -64,7 +65,7 @@ root["photos"] = new JsonArray(sorted.ToArray());
 root["built"] = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 File.WriteAllText(jsonPath, root.ToJsonString());
 Console.WriteLine($"added {relWeb} ({w}x{h}, {f[0]} {f[1]}) as #{id}; the site now has {sorted.Count} pictures");
-Console.WriteLine("Now run BuildSheets.cs to add it to the grid's sprite sheets.");
+Console.WriteLine("Now run BuildSheets.cs to add it to the grid's sprite sheets, and BuildSharePages.cs for its share page.");
 return 0;
 
 static void MakeThumb(Image img, string path)
