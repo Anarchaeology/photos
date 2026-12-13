@@ -90,7 +90,7 @@ will do. From a clone, `f` and `t` are paths from the repository's root.
 | `data/sheets.json`, `sheets/` | the sprite sheets the grid draws its tiles from, up to 48 pictures each, so scrolling the grid fetches about a hundred images rather than thousands (written by `tools/BuildSheets.cs`) |
 | `s/<id>.html` | a share page for each picture: a link to it shows the picture in a chat app's card, and it sends a reader on to `#<id>` (written by `tools/BuildSharePages.cs`) |
 | `index.html`, `gallery.js`, `gallery.css` | the page |
-| `tools/gallery-template/` | the page's template, the same three files (`index.html` with `{{TITLE}}` and `{{CONTACT}}` where the built page has the site's name and the removal link) |
+| `tools/gallery-template/` | the page's template, the same three files (`index.html` with `{{TITLE}}` and `{{CONTACT}}` where the built page has the site's name and the removal link, and `{{CSS}}` and `{{JS}}` where it has the stamps of `gallery.css` and `gallery.js`) |
 | `tools/` | the C# tools that find, date and add pictures and build the page; `tools/scripts/` the helper scripts. `tools/README.md` explains adding pictures and building |
 | `llms.txt` | for AI agents: where the data is (served at `/photos/llms.txt`) |
 
@@ -104,6 +104,12 @@ drowns in them or times out; `s/` holds a share page per picture, each repeating
 
 - `tools/BuildGallery.cs` writes `index.html`, `gallery.js` and `gallery.css` from `tools/gallery-template/`, so a
   change to the page goes into both copies.
+- `index.html` asks for the other two by their content's hash (`gallery.css?v=1a2b3c4d`), so a browser never runs an
+  old script or stylesheet against a new page. After changing `gallery.css` or `gallery.js`, in both copies, run
+  `node tools/scripts/stamp.js` at this repository's root: it writes the new stamps into `index.html`.
+  `node tools/scripts/stamp.js --check` changes nothing and says whether the stamps are right and the two copies of
+  each file the same. (The template's `index.html` keeps `{{CSS}}` and `{{JS}}`; a build fills them in with the same
+  numbers.)
 - To preview it with the rest of the site (the logo and the links to the front page), serve a checkout of
   [anarchaeology.github.io](https://github.com/Anarchaeology/anarchaeology.github.io) at the root and this repository
   under `/photos/`, then open http://localhost:8151/photos/. From PowerShell or cmd, at this repository's root:
