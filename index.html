@@ -33,6 +33,7 @@
 
 <nav class="controls" aria-label="Filters">
   <div class="wrap bar">
+    <a class="home" href="/" aria-label="Anarchaeology, the front page" title="Anarchaeology, the front page"><img src="/logo.png" alt="" width="30" height="30"></a>
     <div class="pickers">
       <div class="fields">
         <label><span>Source</span> <select id="site" aria-label="Source"><option value="">All sources</option></select></label>
@@ -48,10 +49,11 @@
   </div>
 </nav>
 
-<div class="filter-note" id="filter-note" hidden>
-  <span id="note-text"></span>
-  <button type="button" id="note-change">Change</button>
-  <button type="button" id="note-clear">Clear</button>
+<div class="strip" id="strip" hidden>
+  <a class="home" href="/" aria-label="Anarchaeology, the front page"><img src="/logo.png" alt="" width="30" height="30"></a>
+  <span id="strip-text"></span>
+  <button type="button" id="strip-clear" hidden>Clear</button>
+  <button type="button" id="strip-filters">Filters</button>
 </div>
 
 <main class="wrap" id="grid" aria-live="polite"></main>
