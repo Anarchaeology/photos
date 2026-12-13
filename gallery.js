@@ -143,6 +143,7 @@
     // the viewer's controls are shown again before a linked picture opens, so open() can put focus on Close
     document.documentElement.classList.remove('opening');
     fromHash();
+    ready = true;      // from here a change of filters keeps the reader's place (render)
   }
 
   // anyWhen: ignore the Date filter (to see which months the other filters leave).
@@ -177,7 +178,82 @@
     $('strip-text').innerHTML = on ? `<b>${nf(shown.length)} of ${nf(all.length)}</b> · ${esc(describe())}` : '';
   }
 
+  // ---- The reader's place when the filters change what is shown ----
+  // The grid is drawn again for every change, as tall as its pictures. The page used to be left wherever that put it:
+  // a filter turned on from far down ended below the whole grid, the "About" text in view and not one result; and with
+  // a result scrolled to, Clear filters left that picture tens of thousands of pixels away. Now:
+  // - a filter turned on shows its results from the top, and where the reader was is remembered;
+  // - the last one turned off puts the reader back there, unless they have gone into the results (scrolled, or opened a
+  //   picture): then the picture at the top of what they are looking at stays where it is on screen, and the rest
+  //   come back around it;
+  // - a change meanwhile (another letter, another source or date) keeps that picture where it is if they had gone in
+  //   and it is still shown; else the new results from the top.
+  // "Gone in" needs something from the reader that scrolls a page (below), not only the page being somewhere else: a
+  // window resized or a phone turned moves a short page of results too.
+  let wasFiltered = false;   // a filter was on when the grid was last drawn
+  let origin = null;         // the reader's place when filtering began: a picture and where it was on screen
+  let rest = null;           // where the page was put at the top of the results
+  let went = false;          // the reader has opened a picture since then (closing it brings its tile into view)
+  let last = null;           // the picture last closed: what the reader is looking at until they scroll on, though it
+                             // sits mid-window with other tiles above it. (Until they scroll, not while the page is
+                             // where closing left it: going back to the page's own history entry, which is how the
+                             // viewer closes, the browser can put the page back where it was after hide() has run)
+  let input = false;         // ...or has used the wheel, a touch, the scroll keys or a mouse button outside the filters
+  let ready = false;         // not while the page is first drawn
+  const byReader = () => { input = true; last = null; };
+  for (const t of ['wheel', 'touchmove']) addEventListener(t, byReader, { passive: true });
+  addEventListener('keydown', e => { if (/^(Page(Up|Down)|Home|End|Arrow(Up|Down)| )$/.test(e.key)) byReader(); });
+  addEventListener('mousedown', e => { if (!(e.target instanceof Element) || !e.target.closest('.controls, .strip')) byReader(); });
+  // the bottom edge of what covers the top of the window: the filter bar where it stays in view (or, with the page at
+  // its top, where it stands), else the phone's strip, else the bar while it is still on screen
+  function readY() {
+    const bar = document.querySelector('.controls').getBoundingClientRect();
+    if (getComputedStyle(document.querySelector('.controls')).position === 'sticky' || $('strip').hidden) return Math.max(0, bar.bottom);
+    return $('strip').getBoundingClientRect().bottom;
+  }
+  // the picture the reader is taken to be looking at, and where it is on screen: the one they last closed, if it is
+  // in the window and they haven't scrolled since; else the first showing by more than a sliver under that edge (the tiles run in
+  // the grid's order, so the first is found by halving). Only one can stay where it is while the pictures between the
+  // results come back. By its id: every tile is made again when the grid is drawn
+  function placeNow() {
+    const mine = last && $('grid').querySelector(`.tile[href="${last}"]`), at = mine && mine.getBoundingClientRect();
+    if (at && at.bottom > readY() && at.top < innerHeight) return { id: last, top: at.top };
+    const tiles = $('grid').querySelectorAll('.tile'), y = readY() + 12;
+    let lo = 0, hi = tiles.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (tiles[mid].getBoundingClientRect().bottom > y) hi = mid; else lo = mid + 1; }
+    return lo < tiles.length ? { id: tiles[lo].getAttribute('href'), top: tiles[lo].getBoundingClientRect().top } : null;
+  }
+  // put that picture back where it was on screen; false if it is no longer shown
+  function hold(p) {
+    const tile = p && $('grid').querySelector(`.tile[href="${p.id}"]`);
+    if (!tile) return false;
+    window.scrollBy({ top: tile.getBoundingClientRect().top - p.top, behavior: 'instant' });
+    return true;
+  }
+  // the filter bar at the top of the window and the first results under it (a reader above that, the masthead still in
+  // view, is left there: by where they were before the grid was drawn, sy, as a short grid has by now pulled the page up)
+  function toTop(sy) {
+    const y = document.querySelector('.top').offsetHeight;
+    if (Math.max(scrollY, sy) > y) window.scrollTo({ top: y, behavior: 'instant' });
+    rest = scrollY; went = false; input = false; last = null;
+  }
   function render() {
+    const was = ready ? { filtered: wasFiltered, moved: went || (rest !== null && input && Math.abs(scrollY - rest) > 2), p: placeNow(), sy: scrollY } : null;
+    draw();
+    const filtered = isFiltered();
+    wasFiltered = filtered;
+    if (!was || (!was.filtered && !filtered)) return;
+    if (!was.filtered) { origin = { ...was.p, sy: was.sy }; toTop(was.sy); return; }
+    if (!filtered) {
+      // (no results, so no picture to keep: back to where the filtering began; without even that, its place in pixels)
+      if (!(was.moved && hold(was.p)) && !hold(origin) && origin) window.scrollTo({ top: origin.sy, behavior: 'instant' });
+      origin = null; rest = null; went = false; input = false; last = null;
+      return;
+    }
+    if (was.moved && hold(was.p)) went = true; else toTop(was.sy);
+  }
+
+  function draw() {
     shown = all.filter(p => matches(p));
     greyWhen();
     const filtered = isFiltered();
@@ -278,6 +354,7 @@
 
   // forward: the direction to fetch ahead in (0 after a random pick).
   function open(i, push, forward = 1) {
+    went = true;       // (for the place kept through a change of filters: render)
     current = i;
     dir = forward;
     const p = shown[i];
@@ -414,6 +491,7 @@
     document.body.style.overflow = '';
     const tile = document.querySelector(`.tile[data-i="${current}"]`) || opener;
     if (tile) { tile.scrollIntoView({ block: 'center' }); tile.focus({ preventScroll: true }); }
+    last = tile ? tile.getAttribute('href') : null;    // (for the place kept through a change of filters: render)
   }
 
   // Opens the picture named in the address (#id), so links to single pictures work.
