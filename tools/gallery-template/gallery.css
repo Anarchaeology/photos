@@ -186,15 +186,17 @@ body[data-away] .bar .home { width: 30px; padding: 2px; margin-right: 0; opacity
 @media (max-width: 760px) {
   .controls { position: static; }
   .bar .home { display: none; }
-  .strip { position: fixed; z-index: 6; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 0.5rem;
+  .strip { position: fixed; z-index: 6; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 0.4rem;
     padding: calc(6px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 6px max(16px, env(safe-area-inset-left, 0px));
     background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
   .strip[hidden], .strip [hidden] { display: none; }
   .strip .home { flex: none; display: block; line-height: 0; padding: 2px; margin: -2px; border-radius: 50%; }
-  /* the words take the room between the logo and the buttons, cut short with an ellipsis; empty while no filter is on */
-  .strip span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85rem; }
+  /* the words take the room between the logo and the buttons, cut short with an ellipsis; empty while no filter is on.
+     Small type, close-set buttons: with the note's own sizes a four-letter search was cut on a 375px phone ("om...":
+     smoke test of #8), which the note at the foot, without a logo beside it, had room for. 192px for the words there */
+  .strip span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; }
   .strip b { color: var(--amber); font-weight: 600; }
-  .strip button { flex: none; padding: 0.3rem 0.7rem; }
+  .strip button { flex: none; padding: 0.3rem 0.5rem; }
   .tiles { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
   .count { min-width: 0; }
   .clear { margin-left: auto; }
