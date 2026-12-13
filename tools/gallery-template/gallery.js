@@ -77,6 +77,19 @@
     whenSel.onchange = () => { filter.when = whenSel.value; render(); };
     let timer;
     $('q').oninput = e => { clearTimeout(timer); timer = setTimeout(() => { filter.q = e.target.value.trim().toLowerCase(); render(); }, 150); };
+    // Typing in the search box must not move the page. The browser scrolls the caret "into view" at every character,
+    // and with the page's scroll-padding-top (there for tiles under the pinned bar) it takes the box, a few pixels from
+    // the top inside that bar, to be out of view: the page went up 88px a character, so the place remembered when the
+    // search began was a row off, and the results' top slid away as the reader typed on (smoke test of #10). Where the
+    // bar is pinned the box can't be out of view, so the page is put back where it was. Not on phones, where the bar
+    // scrolls with the page and the browser may need to bring the box out from under the keyboard.
+    let typedAt = null;
+    $('q').addEventListener('beforeinput', () => { typedAt = scrollY; });
+    $('q').addEventListener('input', () => {
+      if (typedAt !== null && scrollY !== typedAt && getComputedStyle(document.querySelector('.controls')).position === 'sticky')
+        window.scrollTo({ top: typedAt, behavior: 'instant' });
+      typedAt = null;
+    });
     $('clear').onclick = $('strip-clear').onclick = clearFilters;
     // Opens a random picture from the ones the filters show.
     $('random').onclick = () => { if (shown.length) { opener = $('random'); open(Math.floor(Math.random() * shown.length), true, 0); } };
