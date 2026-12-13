@@ -188,6 +188,9 @@ File.WriteAllText(Path.Combine(siteDir, "data", "photos.json"), JsonSerializer.S
 string contact = repo is null
     ? "To ask for a picture to be removed or credited, open an issue on the GitHub repository that hosts this site."
     : $"To ask for a picture to be removed or credited, <a href=\"{WebUtility.HtmlEncode(repo)}/issues\">open an issue on GitHub</a>.";
+foreach (string asset in new[] { "gallery.css", "gallery.js" })
+    if (File.Exists(Path.Combine(templateDir, asset)))
+        File.Copy(Path.Combine(templateDir, asset), Path.Combine(siteDir, asset), overwrite: true);
 // The page asks for its stylesheet and script by their content's hash (gallery.css?v=1a2b3c4d), so a browser holding
 // an old one fetches the new one with the new page: GitHub Pages lets browsers keep a file for ten minutes, and a page
 // reloaded in that time met the script of the page before it, which stops when the page has renamed something it looks
@@ -201,13 +204,15 @@ static string Stamp(string path)
         if (!(raw[i] == (byte)'\r' && i + 1 < raw.Length && raw[i + 1] == (byte)'\n')) lf.Add(raw[i]);
     return Convert.ToHexString(SHA1.HashData(lf.ToArray())).ToLowerInvariant()[..8];
 }
+// Of the file the site will serve: the one just copied from the template, or, where the template has none (it need
+// hold only index.html: the loop above copies what is there), the one the site folder already has. Neither: the page
+// asks for it by name alone, as it did before there were stamps. (Stamped from the template unasked, a template without
+// the two files stopped the build here, data/photos.json already rewritten and index.html not: code review of #9.)
+string StampOf(string asset) => File.Exists(Path.Combine(siteDir, asset)) ? "?v=" + Stamp(Path.Combine(siteDir, asset)) : "";
 File.WriteAllText(Path.Combine(siteDir, "index.html"), File.ReadAllText(Path.Combine(templateDir, "index.html"))
     .Replace("{{TITLE}}", WebUtility.HtmlEncode(title)).Replace("{{CONTACT}}", contact)
     .Replace("{{SITEURL}}", WebUtility.HtmlEncode(siteUrl))
-    .Replace("{{CSS}}", Stamp(Path.Combine(templateDir, "gallery.css"))).Replace("{{JS}}", Stamp(Path.Combine(templateDir, "gallery.js"))));
-foreach (string asset in new[] { "gallery.css", "gallery.js" })
-    if (File.Exists(Path.Combine(templateDir, asset)))
-        File.Copy(Path.Combine(templateDir, asset), Path.Combine(siteDir, asset), overwrite: true);
+    .Replace("?v={{CSS}}", StampOf("gallery.css")).Replace("?v={{JS}}", StampOf("gallery.js")));
 File.WriteAllText(Path.Combine(siteDir, ".nojekyll"), "");   // serve files as-is (folders starting with "_" included)
 
 long siteBytes = Directory.EnumerateFiles(siteDir, "*", SearchOption.AllDirectories)
