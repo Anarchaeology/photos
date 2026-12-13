@@ -80,7 +80,8 @@
     $('clear').onclick = $('strip-clear').onclick = clearFilters;
     // Opens a random picture from the ones the filters show.
     $('random').onclick = () => { if (shown.length) { opener = $('random'); open(Math.floor(Math.random() * shown.length), true, 0); } };
-    $('strip-filters').onclick = () => document.querySelector('.controls').scrollIntoView({ block: 'start' });
+    // (the reader's place before it takes them to the bar is kept for the filters' next change: render)
+    $('strip-filters').onclick = () => { const from = ready ? here() : null; document.querySelector('.controls').scrollIntoView({ block: 'start' }); jump = from; };
     // On phones the filter bar scrolls away with the page, so a strip at the top of the screen takes its place: the way
     // to the front page, the filters in use, and the way back to them (gallery.css)
     new IntersectionObserver(([e]) => { barInView = e.isIntersecting; showNote(); }).observe(document.querySelector('.controls'));
@@ -194,16 +195,30 @@
   let origin = null;         // the reader's place when filtering began: a picture and where it was on screen
   let rest = null;           // where the page was put at the top of the results
   let went = false;          // the reader has opened a picture since then (closing it brings its tile into view)
-  let last = null;           // the picture last closed: what the reader is looking at until they scroll on, though it
+  let last = null;           // the picture last closed, or the tile the keyboard's focus is on: what the reader is looking at until they scroll on, though it
                              // sits mid-window with other tiles above it. (Until they scroll, not while the page is
                              // where closing left it: going back to the page's own history entry, which is how the
                              // viewer closes, the browser can put the page back where it was after hide() has run)
-  let input = false;         // ...or has used the wheel, a touch, the scroll keys or a mouse button outside the filters
+  let input = false;         // ...or has used the wheel, a touch, the scroll keys or a mouse button outside the filters,
+                             // or moved the keyboard's focus onto a tile
+  let kept = null;           // a place the reader had gone to that a change of filters could not keep (its picture not
+                             // among the new results): tried again at the next change, and when the filters end
+  let jump = null;           // the reader's place as the phone strip's Filters button took them from it to the bar
   let ready = false;         // not while the page is first drawn
-  const byReader = () => { input = true; last = null; };
+  // (the reader moving on by themselves lets go of the picture last closed and of both remembered places)
+  const byReader = () => { input = true; last = kept = jump = null; };
+  const inFilters = e => e.target instanceof Element && !!e.target.closest('.controls, .strip');
   for (const t of ['wheel', 'touchmove']) addEventListener(t, byReader, { passive: true });
-  addEventListener('keydown', e => { if (/^(Page(Up|Down)|Home|End|Arrow(Up|Down)| )$/.test(e.key)) byReader(); });
-  addEventListener('mousedown', e => { if (!(e.target instanceof Element) || !e.target.closest('.controls, .strip')) byReader(); });
+  // Not keys or the mouse in the filters themselves: a space or a caret key in the search box, an arrow on the Source
+  // list, Space on Clear filters are the reader filtering, not scrolling (code review of #10: a space in "omni tek" let
+  // go of the picture just closed, and the next letter threw the page to the top)
+  addEventListener('keydown', e => { if (/^(Page(Up|Down)|Home|End|Arrow(Up|Down)| )$/.test(e.key) && !inFilters(e)) byReader(); });
+  addEventListener('mousedown', e => { if (!inFilters(e)) byReader(); });
+  // Tab from tile to tile scrolls the page with none of those (code review of #10), as assistive technology moving the
+  // focus does: the focus coming onto a tile counts, and that tile is the picture the reader is on, as one just closed
+  // is, until they scroll on. (The browser's find-in-page scrolls with nothing a page can see, until its bar is closed
+  // onto a tile.)
+  $('grid').addEventListener('focusin', e => { byReader(); const tile = e.target.closest('.tile'); if (tile) last = tile.getAttribute('href'); });
   // the bottom edge of what covers the top of the window: the filter bar where it stays in view (or, with the page at
   // its top, where it stands), else the phone's strip, else the bar while it is still on screen
   function readY() {
@@ -237,20 +252,34 @@
     if (Math.max(scrollY, sy) > y) window.scrollTo({ top: y, behavior: 'instant' });
     rest = scrollY; went = false; input = false; last = null;
   }
+  // where the reader is: whether they have gone into the results, the picture they are looking at, the page's place
+  const here = () => ({ moved: went || (rest !== null && input && Math.abs(scrollY - rest) > 2), p: placeNow(), sy: scrollY });
   function render() {
-    const was = ready ? { filtered: wasFiltered, moved: went || (rest !== null && input && Math.abs(scrollY - rest) > 2), p: placeNow(), sy: scrollY } : null;
+    // The place the filters' beginning and end go by is where the reader was before the strip's Filters button took
+    // them to the bar, if it did: on a phone that button is the way to the filters from deep in the grid, and by the
+    // time one changes the page is at the bar (code review of #10: Clear filters then went to the top of the grid, not
+    // to the picture they had been at). A change in between goes by where they are now, at the filters.
+    const now = ready ? here() : null, from = jump || now, before = wasFiltered;
+    jump = null;
     draw();
     const filtered = isFiltered();
     wasFiltered = filtered;
-    if (!was || (!was.filtered && !filtered)) return;
-    if (!was.filtered) { origin = { ...was.p, sy: was.sy }; toTop(was.sy); return; }
+    if (!now || (!before && !filtered)) return;
+    if (!before) { origin = { ...from.p, sy: from.sy }; kept = null; toTop(now.sy); return; }    // (now: at the bar already, the page stays under the reader's typing)
     if (!filtered) {
-      // (no results, so no picture to keep: back to where the filtering began; without even that, its place in pixels)
-      if (!(was.moved && hold(was.p)) && !hold(origin) && origin) window.scrollTo({ top: origin.sy, behavior: 'instant' });
-      origin = null; rest = null; went = false; input = false; last = null;
+      // (no results, so no picture to keep: back to the place a change could not keep, else to where the filtering
+      // began; without even that, its place in pixels)
+      if (!(from.moved && hold(from.p)) && !hold(kept) && !hold(origin) && origin) window.scrollTo({ top: origin.sy, behavior: 'instant' });
+      origin = kept = null; rest = null; went = false; input = false; last = null;
       return;
     }
-    if (was.moved && hold(was.p)) went = true; else toTop(was.sy);
+    // A change that can't keep the reader's picture (it is not among the new results, or there are none) remembers
+    // it, and the next change tries it again before starting from the top: a search mistyped and put right ("omnix",
+    // then "omni") brought the same results back from the top and forgot the reader had gone in (code review of #10).
+    if ((now.moved && hold(now.p)) || hold(kept)) { went = true; kept = null; return; }
+    const lost = now.moved && now.p ? now.p : kept;
+    toTop(now.sy);
+    kept = lost;
   }
 
   function draw() {
