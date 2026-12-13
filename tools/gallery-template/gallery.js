@@ -173,7 +173,8 @@
     const on = isFiltered();
     $('strip').hidden = barInView;
     $('strip-clear').hidden = !on;
-    $('strip-text').innerHTML = on ? `<b>Filtered</b> ${nf(shown.length)} of ${nf(all.length)} · ${esc(describe())}` : '';
+    // (no word "Filtered" in front: the count of the whole says it, in the amber the bar's own count turns; owner, 12 Dec 2026)
+    $('strip-text').innerHTML = on ? `<b>${nf(shown.length)} of ${nf(all.length)}</b> · ${esc(describe())}` : '';
   }
 
   function render() {
