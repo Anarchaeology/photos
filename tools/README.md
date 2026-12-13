@@ -109,4 +109,5 @@ pictures uploaded by 2003 (`later_candidates.js`, `upload_dates.sh`), searching 
 checking org sites (`org_scan.sh`, `org_check.sh`, `recheck_links.sh`, `apply_recheck.js`), sizing up and
 planning a new batch of sites (`count_site_pictures.py` ranks sites by how many pictures the Wayback Machine saved;
 `make_aosites_plan.py` made the download plan for the 127 fan sites on Funcom's 2001 list), the collection's
-`manifest.tsv` from `data/photos.json` (`manifest_from_site.py`), and the local preview server (`serve-mount.js`).
+`manifest.tsv` from `data/photos.json` (`manifest_from_site.py`), the local preview server (`serve-mount.js`), and
+the stamps `index.html` asks for `gallery.css` and `gallery.js` by, after a change to either made by hand (`stamp.js`).

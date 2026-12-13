@@ -188,9 +188,23 @@ File.WriteAllText(Path.Combine(siteDir, "data", "photos.json"), JsonSerializer.S
 string contact = repo is null
     ? "To ask for a picture to be removed or credited, open an issue on the GitHub repository that hosts this site."
     : $"To ask for a picture to be removed or credited, <a href=\"{WebUtility.HtmlEncode(repo)}/issues\">open an issue on GitHub</a>.";
+// The page asks for its stylesheet and script by their content's hash (gallery.css?v=1a2b3c4d), so a browser holding
+// an old one fetches the new one with the new page: GitHub Pages lets browsers keep a file for ten minutes, and a page
+// reloaded in that time met the script of the page before it, which stops when the page has renamed something it looks
+// up ("The picture list could not be loaded": #8). The first 8 hex digits of the SHA-1 of the file with CRLF read as LF,
+// so a checkout's line endings don't count: the same number tools/scripts/stamp.js writes after a change made by hand.
+static string Stamp(string path)
+{
+    byte[] raw = File.ReadAllBytes(path);
+    var lf = new List<byte>(raw.Length);
+    for (int i = 0; i < raw.Length; i++)
+        if (!(raw[i] == (byte)'\r' && i + 1 < raw.Length && raw[i + 1] == (byte)'\n')) lf.Add(raw[i]);
+    return Convert.ToHexString(SHA1.HashData(lf.ToArray())).ToLowerInvariant()[..8];
+}
 File.WriteAllText(Path.Combine(siteDir, "index.html"), File.ReadAllText(Path.Combine(templateDir, "index.html"))
     .Replace("{{TITLE}}", WebUtility.HtmlEncode(title)).Replace("{{CONTACT}}", contact)
-    .Replace("{{SITEURL}}", WebUtility.HtmlEncode(siteUrl)));
+    .Replace("{{SITEURL}}", WebUtility.HtmlEncode(siteUrl))
+    .Replace("{{CSS}}", Stamp(Path.Combine(templateDir, "gallery.css"))).Replace("{{JS}}", Stamp(Path.Combine(templateDir, "gallery.js"))));
 foreach (string asset in new[] { "gallery.css", "gallery.js" })
     if (File.Exists(Path.Combine(templateDir, asset)))
         File.Copy(Path.Combine(templateDir, asset), Path.Combine(siteDir, asset), overwrite: true);
