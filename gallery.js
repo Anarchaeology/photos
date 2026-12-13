@@ -474,7 +474,9 @@
     $('v-pos').textContent = `${current + 1} / ${shown.length}`;
     $('v-link').href = `s/${p.id}.html`;
     $('v-filter').hidden = !isFiltered();
-    $('v-filter').textContent = isFiltered() ? `Filtered: ${describe()}` : '';
+    // (the filters in use, in the amber a count of them has, beside the picture's place among the pictures they show; no
+    // word "Filtered:" in front, as in the phone's strip: owner, 13 Dec 2026)
+    $('v-filter').textContent = isFiltered() ? describe() : '';
     $('v-prev').disabled = current === 0;
     $('v-next').disabled = current === shown.length - 1;
 
