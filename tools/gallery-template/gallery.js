@@ -77,12 +77,16 @@
     whenSel.onchange = () => { filter.when = whenSel.value; render(); };
     let timer;
     $('q').oninput = e => { clearTimeout(timer); timer = setTimeout(() => { filter.q = e.target.value.trim().toLowerCase(); render(); }, 150); };
-    $('clear').onclick = $('note-clear').onclick = clearFilters;
+    $('clear').onclick = $('strip-clear').onclick = clearFilters;
     // Opens a random picture from the ones the filters show.
     $('random').onclick = () => { if (shown.length) { opener = $('random'); open(Math.floor(Math.random() * shown.length), true, 0); } };
-    $('note-change').onclick = () => document.querySelector('.controls').scrollIntoView({ block: 'start' });
-    // On phones the filter bar scrolls away with the page, so a small note keeps active filters in sight.
+    $('strip-filters').onclick = () => document.querySelector('.controls').scrollIntoView({ block: 'start' });
+    // On phones the filter bar scrolls away with the page, so a strip at the top of the screen takes its place: the way
+    // to the front page, the filters in use, and the way back to them (gallery.css)
     new IntersectionObserver(([e]) => { barInView = e.isIntersecting; showNote(); }).observe(document.querySelector('.controls'));
+    // with the masthead out of sight, the pinned bar shows the logo that leads to the front page (gallery.css)
+    const away = () => document.body.toggleAttribute('data-away', document.querySelector('.top').getBoundingClientRect().bottom <= 1);
+    addEventListener('scroll', away, { passive: true }); addEventListener('resize', away); away();
 
     $('sources').innerHTML = [...sites.entries()].sort((a, b) => b[1] - a[1]).map(([s, n]) =>
       `<li><a href="https://web.archive.org/web/*/${esc(s)}/*" target="_blank" rel="noopener">${esc(s)}</a> <small>${n}</small></li>`).join('');
@@ -166,9 +170,10 @@
   }
 
   function showNote() {
-    const on = isFiltered() && !barInView;
-    $('filter-note').hidden = !on;
-    if (on) $('note-text').innerHTML = `<b>Filtered</b> ${nf(shown.length)} of ${nf(all.length)} · ${esc(describe())}`;
+    const on = isFiltered();
+    $('strip').hidden = barInView;
+    $('strip-clear').hidden = !on;
+    $('strip-text').innerHTML = on ? `<b>Filtered</b> ${nf(shown.length)} of ${nf(all.length)} · ${esc(describe())}` : '';
   }
 
   function render() {
